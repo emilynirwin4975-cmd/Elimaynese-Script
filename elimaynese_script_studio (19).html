@@ -1,0 +1,4017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Elimaynese Script Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            ink: '#161513',
+            paper: '#FAF8F5',
+            surface: '#FFFFFF',
+            parchment: '#F2EFE9',
+            accent: '#B45309',
+            accentSoft: '#FEF3C7',
+            borderWarm: '#E5E0D8',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Subtle dot-grid paper background for the vertical script canvas */
+    .script-paper {
+      background-color: #FCFBF8;
+      background-image: radial-gradient(#D8D1C5 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    /* Smooth scrollbars for reference drawer & script canvas */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D6CFC4;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #B8AFA1;
+    }
+
+    .glyph-stroke {
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+    }
+    .glyph-fill {
+      fill: currentColor;
+      stroke: none;
+    }
+
+    /* Bold & Italic support for Elimaynese glyphs */
+    .script-bold .glyph-stroke {
+      stroke-width: 10.5 !important;
+    }
+    .script-bold .glyph-dot {
+      transform-box: fill-box;
+      transform-origin: center;
+      transform: scale(1.25);
+    }
+
+    .source-glyph-token.is-selected {
+      border-color: #B45309;
+      background-color: #FEF3C7;
+      box-shadow: 0 0 0 2px rgba(180, 83, 9, 0.22);
+    }
+
+    @keyframes sourceCaretBlink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+    .source-caret {
+      display: inline-block;
+      width: 2px;
+      height: 1.35em;
+      margin-left: 3px;
+      background: #a16207;
+      border-radius: 2px;
+      vertical-align: middle;
+      animation: sourceCaretBlink 1s steps(1, end) infinite;
+      pointer-events: none;
+    }
+
+    @keyframes outputCaretBlink { 0%,49% { opacity: 1; } 50%,100% { opacity: 0; } }
+    .output-text-caret { display:inline-block; width:2px; height:30px; margin-left:3px; background:#a16207; border-radius:1px; vertical-align:middle; animation:outputCaretBlink 1s steps(1,end) infinite; flex:0 0 2px; }
+    .script-live-caret {
+      animation: outputCaretBlink 1s steps(1, end) infinite;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="bg-paper text-ink font-sans antialiased min-h-screen flex flex-col selection:bg-amber-200 selection:text-ink">
+  <!-- Top Header Bar -->
+  <header class="sticky top-0 z-30 bg-surface/95 backdrop-blur border-b border-borderWarm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- Brand Emblem (2x2 clock glyph mark) -->
+        <div class="w-10 h-10 rounded-xl bg-ink text-paper flex items-center justify-center shrink-0 shadow-sm">
+          <svg viewBox="0 0 36 36" class="w-6 h-6" aria-hidden="true">
+            <rect x="4" y="4" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="2" />
+            <rect x="20" y="4" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="2" />
+            <rect x="20" y="20" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="2" />
+            <rect x="4" y="20" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2" />
+            <circle cx="10" cy="10" r="2.2" fill="#FBBF24" />
+            <circle cx="26" cy="10" r="2.2" fill="currentColor" />
+            <circle cx="26" cy="26" r="2.2" fill="currentColor" />
+          </svg>
+        </div>
+        <div class="truncate">
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-ink truncate">
+              Elimaynese Script Studio
+            </h1>
+            <span class="hidden md:inline-flex items-center px-2 py-0.5 text-[11px] font-medium rounded-full bg-amber-100 text-amber-900 border border-amber-200">
+              2x2 Vertical Clock Script
+            </span>
+          </div>
+          <p class="text-xs text-stone-500 truncate hidden sm:block">
+            Live Latin-to-Elimaynese translator, spatial 2x2 layout engine &amp; custom keyboard
+          </p>
+        </div>
+      </div>
+
+      <!-- Header Actions -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button
+          id="toggleGridBtn"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border border-borderWarm bg-parchment hover:bg-stone-200/70 text-ink transition cursor-pointer"
+          aria-pressed="false"
+          title="Toggle 2x2 clock slot labels and block borders"
+        >
+          <svg class="w-4 h-4 text-amber-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+          </svg>
+          <span>Grid Guide</span>
+        </button>
+
+        <button
+          id="toggleKeyboardBtn"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 transition cursor-pointer"
+          aria-pressed="true"
+          title="Show or hide the custom Elimaynese on-screen keyboard"
+        >
+          <svg class="w-4 h-4 text-amber-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="5" width="20" height="14" rx="2.5" />
+            <path d="M6 10h2M11 10h2M16 10h2M7 15h10" />
+          </svg>
+          <span class="hidden sm:inline">Keyboard</span>
+        </button>
+
+        <button id="newDocumentBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 transition cursor-pointer" title="Start a new blank document">
+          <span>+ New</span>
+        </button>
+        <button id="saveDocumentBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-700 hover:bg-amber-800 text-white transition cursor-pointer" title="Save this document">
+          <span>Save</span>
+        </button>
+        <button id="documentsFolderBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border border-borderWarm bg-parchment hover:bg-stone-200/70 text-ink transition cursor-pointer" aria-expanded="false" title="Open saved documents">
+          <span>My documents</span>
+        </button>
+        <button
+          id="openReferenceBtn"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-ink hover:bg-stone-800 text-paper transition cursor-pointer shadow-xs"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+          </svg>
+          <span>Glyphs (a–z)</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <section id="documentsPanel" class="hidden fixed top-[72px] right-4 z-40 w-[min(360px,calc(100vw-2rem))] rounded-xl border border-borderWarm bg-white shadow-xl p-3" aria-label="Saved documents">
+    <div class="flex items-center justify-between gap-2 mb-2">
+      <h2 class="text-sm font-semibold">My documents</h2>
+      <button id="closeDocumentsPanelBtn" type="button" class="text-xs px-2 py-1 rounded-lg border border-borderWarm hover:bg-parchment">Close</button>
+    </div>
+    <div class="flex gap-2 mb-2">
+      <input id="documentNameInput" type="text" placeholder="Document name" class="min-w-0 flex-1 px-2.5 py-2 rounded-lg border border-borderWarm text-xs outline-none focus:border-amber-600" />
+      <button id="saveAsNewDocumentBtn" type="button" class="px-3 py-2 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-semibold">Save as new</button>
+    </div>
+    <div id="savedDocumentsList" class="max-h-64 overflow-y-auto space-y-1 text-xs"></div>
+    <p id="documentsEmptyMessage" class="text-xs text-stone-400 py-2">No saved documents yet.</p>
+  </section>
+
+  <!-- Toast / Status Banner -->
+  <div id="statusToast" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200">
+    <div id="statusToastInner" class="px-4 py-2.5 rounded-xl bg-ink text-paper text-xs sm:text-sm font-medium shadow-lg border border-stone-700 flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+      <span id="statusToastText">Copied</span>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- Left Column: Translator Input, Presets, Spatial Rules & Custom Keyboard -->
+    <section class="lg:col-span-6 flex flex-col gap-5">
+      <!-- Input Card -->
+      <div class="bg-surface rounded-2xl border border-borderWarm shadow-xs p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="sourcePanelTitle" class="text-sm font-semibold text-ink">
+              Elimaynese Source
+            </span>
+            <span id="charCountBadge" class="text-xs font-normal text-stone-500 bg-parchment px-2 py-0.5 rounded-full">
+              0 words
+            </span>
+            <div class="inline-flex rounded-xl bg-parchment p-0.5 border border-borderWarm/90" role="group" aria-label="Source input mode">
+              <button
+                id="modeElimayneseBtn"
+                type="button"
+                aria-pressed="true"
+                class="px-2.5 py-1 rounded-[10px] text-xs font-semibold bg-ink text-paper shadow-2xs transition cursor-pointer"
+              >
+                Elimaynese
+              </button>
+              <button
+                id="modeLatinBtn"
+                type="button"
+                aria-pressed="false"
+                class="px-2.5 py-1 rounded-[10px] text-xs font-medium text-stone-600 hover:text-ink transition cursor-pointer"
+              >
+                Latin / English
+              </button>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <!-- Bold & Italic Style Controls -->
+            <div class="inline-flex items-center rounded-lg bg-parchment p-0.5 border border-borderWarm" role="group" aria-label="Text formatting">
+              <button
+                id="toggleBoldBtn"
+                type="button"
+                aria-pressed="false"
+                title="Bold (Ctrl/Cmd + B)"
+                class="w-7 h-7 rounded-md text-xs font-bold text-stone-700 hover:text-ink hover:bg-white/70 transition cursor-pointer flex items-center justify-center"
+              >
+                B
+              </button>
+              <button
+                id="toggleItalicBtn"
+                type="button"
+                aria-pressed="false"
+                title="Italic (Ctrl/Cmd + I)"
+                class="w-7 h-7 rounded-md text-xs italic font-serif font-semibold text-stone-700 hover:text-ink hover:bg-white/70 transition cursor-pointer flex items-center justify-center"
+              >
+                I
+              </button>
+            </div>
+
+            <label for="fontSizeInput" class="text-xs font-medium text-stone-600 whitespace-nowrap ml-1" title="Glyph size (1–100)">
+              Font size:
+            </label>
+            <input
+              id="fontSizeInput"
+              type="number"
+              min="1"
+              max="100"
+              value="48"
+              class="w-16 px-2 py-1 rounded-lg border border-borderWarm bg-paper text-xs font-semibold text-ink text-center focus:bg-white focus:border-amber-600 focus:ring-2 focus:ring-amber-500/20 outline-none transition"
+              title="Glyph size (1–100)"
+            />
+            <button
+              id="clearInputBtn"
+              type="button"
+              class="px-2.5 py-1 rounded-lg text-xs font-medium text-stone-600 hover:text-ink hover:bg-parchment transition cursor-pointer"
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <!-- Direct Elimaynese Glyph Typing Surface -->
+        <div
+          id="elimayneseSourceBox"
+          tabindex="0"
+          role="textbox"
+          aria-multiline="true"
+          aria-label="Direct Elimaynese typing box"
+          class="w-full min-h-[112px] max-h-[240px] overflow-auto rounded-xl border border-borderWarm bg-paper/80 focus:bg-white focus:border-amber-600 focus:ring-2 focus:ring-amber-500/20 outline-none p-3.5 transition cursor-text"
+        ></div>
+        <p class="mt-1.5 text-[11px] text-stone-500">
+          Tip: Toggle <strong>B</strong> or <em>I</em> while typing for new characters, or click any glyph (Shift+click for a range) / select text in Latin mode to bold or italicize only those characters.
+        </p>
+
+        <!-- Standard Latin / English Source Box (toggleable) -->
+        <textarea
+          id="latinInput"
+          rows="3"
+          placeholder="Type words or sentences (a–z, 0–9 and .,',:;()?!)..."
+          class="hidden w-full rounded-xl border border-borderWarm bg-paper/70 focus:bg-white focus:border-amber-600 focus:ring-2 focus:ring-amber-500/20 outline-none p-3.5 text-base text-ink placeholder:text-stone-400 resize-y transition"
+        ></textarea>
+
+        <!-- Sample Presets -->
+        <div class="mt-3 flex flex-wrap items-center gap-1.5">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-stone-400 mr-1">Try:</span>
+          <button type="button" data-sample="hi there!" class="sample-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-parchment hover:bg-amber-100/80 text-stone-700 hover:text-amber-950 border border-borderWarm/80 transition cursor-pointer">
+            hi there!
+          </button>
+          <button type="button" data-sample="hello, world!" class="sample-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-parchment hover:bg-amber-100/80 text-stone-700 hover:text-amber-950 border border-borderWarm/80 transition cursor-pointer">
+            hello, world!
+          </button>
+          <button type="button" data-sample="what's up?" class="sample-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-parchment hover:bg-amber-100/80 text-stone-700 hover:text-amber-950 border border-borderWarm/80 transition cursor-pointer">
+            what's up?
+          </button>
+          <button type="button" data-sample="Elimaynese Script Studio" class="sample-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-parchment hover:bg-amber-100/80 text-stone-700 hover:text-amber-950 border border-borderWarm/80 transition cursor-pointer">
+            Elimaynese Script Studio
+          </button>
+        </div>
+
+        <!-- Unsupported character notice (if any) -->
+        <div id="unsupportedNotice" class="hidden mt-3 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+          Note: Letters <strong class="font-semibold">a–z</strong>, horizontal tally numbers <strong class="font-semibold">0–9</strong>, and punctuation <strong class="font-semibold">.,',:;()?!</strong> have defined Elimaynese glyphs; other characters are skipped in the script layout.
+        </div>
+      </div>
+
+      <!-- Custom Elimaynese On-Screen Keyboard -->
+      <div id="keyboardPanel" class="bg-surface rounded-2xl border border-borderWarm shadow-xs p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-semibold text-ink">Elimaynese On-Screen Keyboard</h2>
+            <p class="text-xs text-stone-500">Tap any glyph to insert into your translation</p>
+          </div>
+          <label class="inline-flex items-center gap-2 text-xs text-stone-600 cursor-pointer select-none">
+            <input id="showKeyLatinToggle" type="checkbox" checked class="rounded border-stone-300 text-amber-700 focus:ring-amber-600" />
+            <span>Show Latin hints</span>
+          </label>
+        </div>
+
+        <!-- Letter Keys (a-z) -->
+        <div id="letterKeysGrid" class="grid grid-cols-6 sm:grid-cols-9 md:grid-cols-13 gap-1.5 sm:gap-2"></div>
+
+        <!-- Number Tally Keys (0-9) -->
+        <div class="mt-3 pt-3 border-t border-borderWarm">
+          <div id="numberKeysGrid" class="grid grid-cols-5 sm:grid-cols-10 gap-1.5 sm:gap-2"></div>
+        </div>
+
+        <!-- Punctuation & Control Keys -->
+        <div class="mt-3 pt-3 border-t border-borderWarm flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <div id="punctKeysRow" class="flex flex-wrap items-center gap-1.5 sm:gap-2"></div>
+
+          <div class="flex-1 min-w-[12px]"></div>
+
+          <button
+            id="keySpaceBtn"
+            type="button"
+            class="px-3.5 py-2 rounded-xl border border-borderWarm bg-parchment hover:bg-stone-200/70 active:scale-[0.98] text-xs font-semibold text-ink transition cursor-pointer"
+          >
+            New Word (Space)
+          </button>
+          <button
+            id="keyBackspaceBtn"
+            type="button"
+            class="px-3 py-2 rounded-xl border border-borderWarm bg-parchment hover:bg-rose-50 hover:border-rose-200 hover:text-rose-800 active:scale-[0.98] text-xs font-semibold text-ink transition cursor-pointer flex items-center gap-1"
+            title="Backspace"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z" />
+              <line x1="18" y1="9" x2="12" y2="15" />
+              <line x1="12" y1="9" x2="18" y2="15" />
+            </svg>
+            <span>Delete</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Spatial Rules Summary Card -->
+      <div class="bg-parchment/75 rounded-2xl border border-borderWarm p-4 sm:p-5">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-stone-500 mb-3">
+          Elimaynese Spatial &amp; Punctuation Rules
+        </h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-stone-700">
+          <div class="bg-white/90 rounded-xl p-3 border border-borderWarm/70">
+            <div class="font-semibold text-ink mb-1">Block 1 (Letters 1–4)</div>
+            <p class="leading-relaxed text-stone-600">
+              Fills in order: <strong class="text-amber-800">Top-Left (1)</strong> &rarr; <strong class="text-amber-800">Top-Right (2)</strong> &rarr; <strong class="text-amber-800">Bottom-Right (3)</strong> &rarr; <strong class="text-amber-800">Bottom-Left (4)</strong>.
+            </p>
+          </div>
+          <div class="bg-white/90 rounded-xl p-3 border border-borderWarm/70">
+            <div class="font-semibold text-ink mb-1">Block 2+ (Letters 5+)</div>
+            <p class="leading-relaxed text-stone-600">
+              Starts back at <strong class="text-amber-800">Top-Left</strong> below the previous <strong class="text-amber-800">Bottom-Left</strong>, then continues <strong class="text-amber-800">TL &rarr; TR &rarr; BR &rarr; BL</strong> per 4-letter block.
+            </p>
+          </div>
+          <div class="bg-white/90 rounded-xl p-3 border border-borderWarm/70">
+            <div class="font-semibold text-ink mb-1">Vertical Word &amp; Tally Flow</div>
+            <p class="leading-relaxed text-stone-600">
+              Words &amp; horizontal tally numbers stack <strong class="text-ink">top to bottom</strong> (slash on <strong class="text-amber-800">5</strong>), wrapping to a new column on the <strong class="text-amber-800">right</strong>.
+            </p>
+          </div>
+          <div class="bg-white/90 rounded-xl p-3 border border-borderWarm/70">
+            <div class="font-semibold text-ink mb-1">Punctuation Placement</div>
+            <p class="leading-relaxed text-stone-600">
+              <strong class="text-ink">.,?!</strong> start a new row below at the <strong class="text-amber-800">Top-Left</strong> word anchor; Comma, apostrophe, semicolon, colon, dash, and parentheses continue the word's clockwise 2×2 sequence.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Live Vertical 2x2 Elimaynese Script Canvas & Export -->
+    <section class="lg:col-span-6 flex flex-col gap-4">
+      <div class="bg-surface rounded-2xl border border-borderWarm shadow-xs overflow-hidden flex flex-col">
+        <!-- Canvas Toolbar -->
+        <div class="px-4 sm:px-5 py-3.5 border-b border-borderWarm flex flex-wrap items-center justify-between gap-2 bg-surface">
+          <div class="flex items-center gap-2.5">
+            <h2 class="text-sm font-semibold text-ink">Elimaynese Script Output</h2>
+            <span id="wordCountBadge" class="text-xs font-medium text-amber-900 bg-amber-100/80 px-2.5 py-0.5 rounded-full">
+              0 items
+            </span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button
+              id="toggleOutputLatinBtn"
+              type="button"
+              aria-pressed="false"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 transition cursor-pointer"
+              title="Convert output between Elimaynese script and Latin/English"
+            >
+              To Latin / English
+            </button>
+            <button
+              id="copySvgBtn"
+              type="button"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-borderWarm bg-parchment hover:bg-stone-200/70 text-ink transition cursor-pointer"
+              title="Copy SVG markup to clipboard"
+            >
+              Copy SVG
+            </button>
+            <button
+              id="downloadSvgBtn"
+              type="button"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-borderWarm bg-parchment hover:bg-stone-200/70 text-ink transition cursor-pointer"
+              title="Download scalable vector graphic (.svg)"
+            >
+              Export SVG
+            </button>
+            <button
+              id="downloadPngBtn"
+              type="button"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-700 hover:bg-amber-800 text-white transition cursor-pointer shadow-2xs"
+              title="Download high-resolution image (.png)"
+            >
+              Export PNG
+            </button>
+          </div>
+        </div>
+
+        <!-- Output editing tools -->
+        <div class="px-4 py-3 border-b border-borderWarm/80 bg-white/70 flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-stone-600 mr-1">Edit output:</span>
+          <button id="outputSelectBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-borderWarm bg-ink text-white cursor-pointer">Select</button>
+          <button id="outputDrawBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-borderWarm bg-parchment text-ink cursor-pointer">Draw</button>
+          <button id="outputEraseBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-borderWarm bg-parchment text-ink cursor-pointer">Erase</button>
+          <button id="outputTypeBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-borderWarm bg-parchment text-ink cursor-pointer">Type on output</button>
+          <select id="outputTextMode" class="px-2 py-1.5 rounded-lg border border-borderWarm bg-paper text-xs text-ink" aria-label="Output text style">
+            <option value="elimaynese">Elimaynese</option>
+            <option value="latin">Latin</option>
+            <option value="both">Both</option>
+          </select>
+          <input id="outputPenColor" type="color" value="#a16207" title="Pen &amp; text color" class="w-8 h-8 rounded border border-borderWarm cursor-pointer" />
+          <button id="clearOutputEditsBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-borderWarm bg-white hover:bg-amber-50 text-stone-700 cursor-pointer">Clear edits</button>
+          <span id="outputEditHint" class="w-full text-[11px] text-stone-500">Select: inspect glyphs · Draw: drag to draw · Type on output: click anywhere on the plane, then type. Backspace deletes.</span>
+        </div>
+
+        <!-- Inspector / Slot Hover Readout Bar -->
+        <div id="slotInspectorBar" class="px-4 sm:px-5 py-2 bg-parchment/70 border-b border-borderWarm/80 flex items-center justify-between text-xs text-stone-600 min-h-[36px]">
+          <span id="inspectorStatusText">Hover or tap any glyph in the script to inspect its clock slot &amp; letter.</span>
+          <span id="inspectorBadge" class="font-mono text-[11px] px-2 py-0.5 rounded bg-white border border-borderWarm text-stone-500">
+            2x2 READY
+          </span>
+        </div>
+
+        <!-- Vertical Script Viewport -->
+        <div id="scriptViewport" tabindex="0" aria-label="Elimaynese output editing plane" class="script-paper relative h-[380px] max-h-[55vh] overflow-y-auto overflow-x-hidden p-0 block outline-none">
+          <!-- Dynamically rendered vertical Elimaynese script -->
+        </div>
+        <div id="outputLatinView" class="hidden script-paper h-[380px] max-h-[55vh] overflow-y-auto overflow-x-hidden p-5 text-base sm:text-lg leading-relaxed text-ink whitespace-pre-wrap break-words select-text"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Full Reference Sheet Drawer / Modal -->
+  <div id="referenceModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-stone-950/50 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="referenceModalTitle">
+    <div class="bg-surface rounded-2xl border border-borderWarm shadow-2xl max-w-4xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-borderWarm flex items-center justify-between gap-4">
+        <div>
+          <h2 id="referenceModalTitle" class="text-base sm:text-lg font-bold text-ink">
+            Elimaynese Complete Glyph Reference
+          </h2>
+          <p class="text-xs text-stone-500">
+            All 26 letters (a–z), horizontal tally numbers (0–9) &amp; punctuation marks (.,',:;()?!) — click any glyph to insert
+          </p>
+        </div>
+        <button
+          id="closeReferenceBtn"
+          type="button"
+          class="p-2 rounded-xl text-stone-500 hover:text-ink hover:bg-parchment transition cursor-pointer"
+          aria-label="Close glyph reference"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-6">
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wider text-stone-400 mb-3">
+            Alphabet (a–z)
+          </h3>
+          <div id="referenceAlphabetGrid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7 gap-2.5"></div>
+        </div>
+
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wider text-stone-400 mb-3">
+            Numbers (0–9 Horizontal Tallies, Slash on 5)
+          </h3>
+          <div id="referenceNumbersGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5"></div>
+        </div>
+
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wider text-stone-400 mb-3">
+            Punctuation Marks (.,',:;()?!)
+          </h3>
+          <div id="referencePunctGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GLYPH_DEFINITIONS = {
+      a: {
+        char: 'a',
+        type: 'letter',
+        desc: 'Right vertical line matching circle height + left circle with gap',
+        renderSvgInner: () => `
+          <circle cx="34" cy="40" r="16" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="75" y1="24" x2="75" y2="56" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      b: {
+        char: 'b',
+        type: 'letter',
+        desc: 'Vertical line descending into a circle, ending near center',
+        renderSvgInner: () => `
+          <circle cx="52" cy="60" r="22" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="52" y1="16" x2="52" y2="60" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      c: {
+        char: 'c',
+        type: 'letter',
+        desc: 'Downward-opening arch',
+        renderSvgInner: () => `
+          <path d="M 22 76 C 22 28, 78 28, 78 76" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      d: {
+        char: 'd',
+        type: 'letter',
+        desc: 'Tall vertical line into left circle + shorter right vertical line',
+        renderSvgInner: () => `
+          <line x1="36" y1="16" x2="36" y2="60" class="glyph-stroke" stroke-width="6.5" />
+          <circle cx="36" cy="62" r="20" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="74" y1="42" x2="74" y2="82" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      e: {
+        char: 'e',
+        type: 'letter',
+        desc: 'Bottom-left vertical + bottom-right U-curve + circled horizontal bar above',
+        renderSvgInner: () => `
+          <circle cx="50" cy="28" r="14" class="glyph-stroke" stroke-width="6" />
+          <line x1="28" y1="28" x2="72" y2="28" class="glyph-stroke" stroke-width="6" />
+          <line x1="24" y1="54" x2="24" y2="82" class="glyph-stroke" stroke-width="6.5" />
+          <path d="M 48 54 V 68 A 14 14 0 0 0 76 68 V 54" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      f: {
+        char: 'f',
+        type: 'letter',
+        desc: 'Arch above shorter right vertical + tall left vertical',
+        renderSvgInner: () => `
+          <path d="M 55 34 C 55 16, 91 16, 91 34" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="34" y1="16" x2="34" y2="84" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="73" y1="44" x2="73" y2="84" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      g: {
+        char: 'g',
+        type: 'letter',
+        desc: 'Top-left circle + lower-left U-curve + right vertical line',
+        renderSvgInner: () => `
+          <circle cx="44" cy="27" r="14" class="glyph-stroke" stroke-width="6.5" />
+          <path d="M 28 57 V 61 A 16 14 0 0 0 60 61 V 57" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="75" y1="19" x2="75" y2="67" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      h: {
+        char: 'h',
+        type: 'letter',
+        desc: 'Tall left vertical + bottom-right circle with horizontal line',
+        renderSvgInner: () => `
+          <line x1="26" y1="16" x2="26" y2="84" class="glyph-stroke" stroke-width="6.5" />
+          <circle cx="64" cy="64" r="17" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="41" y1="64" x2="87" y2="64" class="glyph-stroke" stroke-width="6" />
+        `,
+      },
+      i: {
+        char: 'i',
+        type: 'letter',
+        desc: 'Tall left vertical line + small bottom-right dot',
+        renderSvgInner: () => `
+          <line x1="34" y1="16" x2="34" y2="84" class="glyph-stroke" stroke-width="6.5" />
+          <circle cx="70" cy="76" r="6" class="glyph-fill glyph-dot" />
+        `,
+      },
+      j: {
+        char: 'j',
+        type: 'letter',
+        desc: 'Lower-left U-curve + tall vertical line + bottom-right dot',
+        renderSvgInner: () => `
+          <path d="M 18 65 V 68 A 15 13 0 0 0 48 68 V 65" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="58" y1="22" x2="58" y2="80" class="glyph-stroke" stroke-width="6.5" />
+          <circle cx="78" cy="77" r="5.5" class="glyph-fill glyph-dot" />
+        `,
+      },
+      k: {
+        char: 'k',
+        type: 'letter',
+        desc: 'Tall central stem + two downward diagonal branches from upper-middle',
+        renderSvgInner: () => `
+          <line x1="50" y1="14" x2="50" y2="86" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="50" y1="42" x2="22" y2="74" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="50" y1="42" x2="78" y2="74" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      l: {
+        char: 'l',
+        type: 'letter',
+        desc: 'Single tall vertical line',
+        renderSvgInner: () => `
+          <line x1="50" y1="14" x2="50" y2="86" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      m: {
+        char: 'm',
+        type: 'letter',
+        desc: 'Two right-curving arcs side by side',
+        renderSvgInner: () => `
+          <path d="M 22 22 C 44 22, 44 78, 22 78" class="glyph-stroke" stroke-width="6.5" />
+          <path d="M 54 22 C 74 22, 74 78, 54 78" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      n: {
+        char: 'n',
+        type: 'letter',
+        desc: 'Tall right-curving arc on the left + right-pointing chevron',
+        renderSvgInner: () => `
+          <path d="M 24 20 C 56 20, 56 80, 24 80" class="glyph-stroke" stroke-width="6.5" />
+          <polyline points="60,28 78,50 60,72" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      o: {
+        char: 'o',
+        type: 'letter',
+        desc: 'Bottom circle + vertical stem + wave hooked left-down and right-up',
+        renderSvgInner: () => `
+          <circle cx="50" cy="70" r="15" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="50" y1="55" x2="50" y2="28" class="glyph-stroke" stroke-width="6.5" />
+          <path d="M 18 38 V 28 Q 34 16 50 28 Q 66 40 82 28 V 18" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      p: {
+        char: 'p',
+        type: 'letter',
+        desc: 'Top circle + vertical stem from center extending straight down',
+        renderSvgInner: () => `
+          <circle cx="50" cy="34" r="18" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="50" y1="34" x2="50" y2="86" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      q: {
+        char: 'q',
+        type: 'letter',
+        desc: 'Top circle & stem + lower-right connector into downward triangle',
+        renderSvgInner: () => `
+          <circle cx="44" cy="32" r="16" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="44" y1="32" x2="44" y2="84" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="44" y1="64" x2="64" y2="64" class="glyph-stroke" stroke-width="6.5" />
+          <polygon points="64,62 84,62 74,84" class="glyph-stroke" stroke-width="6" />
+        `,
+      },
+      r: {
+        char: 'r',
+        type: 'letter',
+        desc: 'Tall left vertical + upper-right downward-opening arch',
+        renderSvgInner: () => `
+          <line x1="25" y1="16" x2="25" y2="84" class="glyph-stroke" stroke-width="6.5" />
+          <path d="M 46 52 C 46 22, 82 22, 82 52" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      s: {
+        char: 's',
+        type: 'letter',
+        desc: 'Two vertically stacked circles pierced by tall central vertical line',
+        renderSvgInner: () => `
+          <circle cx="50" cy="33" r="13" class="glyph-stroke" stroke-width="6" />
+          <circle cx="50" cy="67" r="13" class="glyph-stroke" stroke-width="6" />
+          <line x1="50" y1="12" x2="50" y2="88" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      t: {
+        char: 't',
+        type: 'letter',
+        desc: 'Tall left vertical + shorter lower-right vertical',
+        renderSvgInner: () => `
+          <line x1="26" y1="16" x2="26" y2="84" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="72" y1="48" x2="72" y2="84" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      u: {
+        char: 'u',
+        type: 'letter',
+        desc: 'Circle with upper horizontal bar extending out + short inner diagonal stroke',
+        renderSvgInner: () => `
+          <circle cx="50" cy="54" r="28" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="12" y1="36" x2="90" y2="36" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="41" y1="49" x2="59" y2="66" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      v: {
+        char: 'v',
+        type: 'letter',
+        desc: 'Left-pointing chevron opening to the right',
+        renderSvgInner: () => `
+          <polyline points="74,24 24,50 76,82" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      w: {
+        char: 'w',
+        type: 'letter',
+        desc: 'Two touching circles pierced by a horizontal line extending out both sides',
+        renderSvgInner: () => `
+          <circle cx="35" cy="54" r="18" class="glyph-stroke" stroke-width="6.5" />
+          <circle cx="65" cy="55" r="16" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="10" y1="54" x2="90" y2="54" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      x: {
+        char: 'x',
+        type: 'letter',
+        desc: 'Two parallel vertical lines separated by a gap',
+        renderSvgInner: () => `
+          <line x1="36" y1="18" x2="36" y2="82" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="64" y1="18" x2="64" y2="82" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      y: {
+        char: 'y',
+        type: 'letter',
+        desc: 'Tall right vertical line + two small curves to its left',
+        renderSvgInner: () => `
+          <line x1="74" y1="22" x2="74" y2="76" class="glyph-stroke" stroke-width="6.5" />
+          <path d="M 28 24 V 29 A 16 14 0 0 0 60 29 V 24" class="glyph-stroke" stroke-width="6.5" />
+          <path d="M 28 56 V 61 A 16 14 0 0 0 60 61 V 56" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      z: {
+        char: 'z',
+        type: 'letter',
+        desc: 'Two horizontal bars crossed by a rising bottom-left to top-right diagonal',
+        renderSvgInner: () => `
+          <line x1="16" y1="44" x2="84" y2="44" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="16" y1="72" x2="84" y2="72" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="28" y1="90" x2="72" y2="24" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      '0': {
+        char: '0',
+        type: 'number',
+        desc: 'Zero (empty tally frame)',
+        renderSvgInner: () => `
+          <line x1="22" y1="50" x2="78" y2="50" class="glyph-stroke" stroke-width="4.5" stroke-dasharray="6 8" opacity="0.45" />
+        `,
+      },
+      '1': {
+        char: '1',
+        type: 'number',
+        desc: '1 horizontal tally mark',
+        renderSvgInner: () => `
+          <line x1="24" y1="50" x2="76" y2="50" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      '2': {
+        char: '2',
+        type: 'number',
+        desc: '2 horizontal tally marks',
+        renderSvgInner: () => `
+          <line x1="24" y1="38" x2="76" y2="38" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="24" y1="62" x2="76" y2="62" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      '3': {
+        char: '3',
+        type: 'number',
+        desc: '3 horizontal tally marks',
+        renderSvgInner: () => `
+          <line x1="24" y1="28" x2="76" y2="28" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="24" y1="50" x2="76" y2="50" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="24" y1="72" x2="76" y2="72" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      '4': {
+        char: '4',
+        type: 'number',
+        desc: '4 horizontal tally marks',
+        renderSvgInner: () => `
+          <line x1="24" y1="24" x2="76" y2="24" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="24" y1="41.3" x2="76" y2="41.3" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="24" y1="58.7" x2="76" y2="58.7" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="24" y1="76" x2="76" y2="76" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      '5': {
+        char: '5',
+        type: 'number',
+        desc: '4 horizontal tally marks with a diagonal slash for 5',
+        renderSvgInner: () => `
+          <line x1="24" y1="24" x2="76" y2="24" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="24" y1="41.3" x2="76" y2="41.3" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="24" y1="58.7" x2="76" y2="58.7" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="24" y1="76" x2="76" y2="76" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="30" y1="16" x2="70" y2="84" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      '6': {
+        char: '6',
+        type: 'number',
+        desc: '5-slash tally + 1 horizontal tally',
+        renderSvgInner: () => `
+          <line x1="22" y1="20" x2="62" y2="20" class="glyph-stroke" stroke-width="6" />
+          <line x1="22" y1="32" x2="62" y2="32" class="glyph-stroke" stroke-width="6" />
+          <line x1="22" y1="44" x2="62" y2="44" class="glyph-stroke" stroke-width="6" />
+          <line x1="22" y1="56" x2="62" y2="56" class="glyph-stroke" stroke-width="6" />
+          <line x1="26" y1="15" x2="58" y2="61" class="glyph-stroke" stroke-width="6" />
+          <line x1="26" y1="78" x2="74" y2="78" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      '7': {
+        char: '7',
+        type: 'number',
+        desc: '5-slash tally + 2 horizontal tallies',
+        renderSvgInner: () => `
+          <line x1="22" y1="18" x2="62" y2="18" class="glyph-stroke" stroke-width="6" />
+          <line x1="22" y1="29" x2="62" y2="29" class="glyph-stroke" stroke-width="6" />
+          <line x1="22" y1="40" x2="62" y2="40" class="glyph-stroke" stroke-width="6" />
+          <line x1="22" y1="51" x2="62" y2="51" class="glyph-stroke" stroke-width="6" />
+          <line x1="26" y1="14" x2="58" y2="55" class="glyph-stroke" stroke-width="6" />
+          <line x1="26" y1="68" x2="74" y2="68" class="glyph-stroke" stroke-width="6" />
+          <line x1="26" y1="81" x2="74" y2="81" class="glyph-stroke" stroke-width="6" />
+        `,
+      },
+      '8': {
+        char: '8',
+        type: 'number',
+        desc: '5-slash tally + 3 horizontal tallies',
+        renderSvgInner: () => `
+          <line x1="24" y1="16" x2="60" y2="16" class="glyph-stroke" stroke-width="5.8" />
+          <line x1="24" y1="26" x2="60" y2="26" class="glyph-stroke" stroke-width="5.8" />
+          <line x1="24" y1="36" x2="60" y2="36" class="glyph-stroke" stroke-width="5.8" />
+          <line x1="24" y1="46" x2="60" y2="46" class="glyph-stroke" stroke-width="5.8" />
+          <line x1="28" y1="12" x2="56" y2="50" class="glyph-stroke" stroke-width="5.8" />
+          <line x1="26" y1="60" x2="74" y2="60" class="glyph-stroke" stroke-width="5.8" />
+          <line x1="26" y1="71" x2="74" y2="71" class="glyph-stroke" stroke-width="5.8" />
+          <line x1="26" y1="82" x2="74" y2="82" class="glyph-stroke" stroke-width="5.8" />
+        `,
+      },
+      '9': {
+        char: '9',
+        type: 'number',
+        desc: '5-slash tally + 4 horizontal tallies',
+        renderSvgInner: () => `
+          <line x1="24" y1="15" x2="60" y2="15" class="glyph-stroke" stroke-width="5.6" />
+          <line x1="24" y1="24" x2="60" y2="24" class="glyph-stroke" stroke-width="5.6" />
+          <line x1="24" y1="33" x2="60" y2="33" class="glyph-stroke" stroke-width="5.6" />
+          <line x1="24" y1="42" x2="60" y2="42" class="glyph-stroke" stroke-width="5.6" />
+          <line x1="28" y1="11" x2="56" y2="46" class="glyph-stroke" stroke-width="5.6" />
+          <line x1="26" y1="55" x2="74" y2="55" class="glyph-stroke" stroke-width="5.6" />
+          <line x1="26" y1="64.5" x2="74" y2="64.5" class="glyph-stroke" stroke-width="5.6" />
+          <line x1="26" y1="74" x2="74" y2="74" class="glyph-stroke" stroke-width="5.6" />
+          <line x1="26" y1="83.5" x2="74" y2="83.5" class="glyph-stroke" stroke-width="5.6" />
+        `,
+      },
+      '.': {
+        char: '.',
+        type: 'punctuation',
+        placement: 'new-row',
+        label: 'Period',
+        desc: 'Right vertical bar + equal-length top & bottom left bars (new row)',
+        renderSvgInner: () => `
+          <line x1="72" y1="16" x2="72" y2="84" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="34" y1="16" x2="72" y2="16" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="34" y1="84" x2="72" y2="84" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      ',': {
+        char: ',',
+        type: 'punctuation',
+        placement: 'attached',
+        label: 'Comma',
+        desc: 'Right vertical bar + bottom-left horizontal bar (attached)',
+        renderSvgInner: () => `
+          <line x1="72" y1="22" x2="72" y2="80" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="30" y1="80" x2="72" y2="80" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      ';': {
+        char: ';',
+        type: 'punctuation',
+        placement: 'attached',
+        label: 'Semicolon',
+        desc: 'Comma glyph with a dot above it (attached)',
+        renderSvgInner: () => `
+          <circle cx="70" cy="14" r="6" class="glyph-fill glyph-dot" />
+          <line x1="72" y1="30" x2="72" y2="82" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="30" y1="82" x2="72" y2="82" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      ':': {
+        char: ':',
+        type: 'punctuation',
+        placement: 'attached',
+        label: 'Colon',
+        desc: 'Two shorter horizontal dashes stacked farther apart (attached)',
+        renderSvgInner: () => `
+          <line x1="34" y1="26" x2="66" y2="26" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="34" y1="74" x2="66" y2="74" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      "'": {
+        char: "'",
+        type: 'punctuation',
+        placement: 'attached',
+        label: 'Apostrophe',
+        desc: 'Right vertical bar + top-left horizontal bar (attached)',
+        renderSvgInner: () => `
+          <line x1="72" y1="20" x2="72" y2="78" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="30" y1="20" x2="72" y2="20" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      '?': {
+        char: '?',
+        type: 'punctuation',
+        placement: 'new-row',
+        label: 'Question Mark',
+        desc: 'Circled vertical above right bar with equal top & bottom left bars (new row)',
+        renderSvgInner: () => `
+          <circle cx="52" cy="24" r="12" class="glyph-stroke" stroke-width="6" />
+          <line x1="52" y1="10" x2="52" y2="38" class="glyph-stroke" stroke-width="6" />
+          <line x1="72" y1="46" x2="72" y2="86" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="34" y1="46" x2="72" y2="46" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="34" y1="86" x2="72" y2="86" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      '!': {
+        char: '!',
+        type: 'punctuation',
+        placement: 'new-row',
+        label: 'Exclamation Mark',
+        desc: 'Short upper vertical above right bar with equal top & bottom left bars (new row)',
+        renderSvgInner: () => `
+          <line x1="48" y1="10" x2="48" y2="34" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="72" y1="46" x2="72" y2="86" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="34" y1="46" x2="72" y2="46" class="glyph-stroke" stroke-width="6.5" />
+          <line x1="34" y1="86" x2="72" y2="86" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      '(': {
+        char: '(',
+        type: 'punctuation',
+        placement: 'attached',
+        label: 'Opening Parenthesis',
+        desc: 'Top horizontal bar with diagonal descending down-left like a backwards 7 (attached)',
+        renderSvgInner: () => `
+          <polyline points="76,24 24,24 44,84" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      ')': {
+        char: ')',
+        type: 'punctuation',
+        placement: 'attached',
+        label: 'Closing Parenthesis',
+        desc: 'Top bar angled down-left into a diagonal stroke (attached)',
+        renderSvgInner: () => `
+          <polyline points="20,24 76,24 34,82" class="glyph-stroke" stroke-width="6.5" />
+        `,
+      },
+      '-': {
+        char: '-',
+        type: 'punctuation',
+        placement: 'attached',
+        label: 'Hyphen',
+        desc: 'Dot glyph (attached)',
+        renderSvgInner: () => `
+          <circle cx="50" cy="50" r="8" class="glyph-fill glyph-dot" />
+        `,
+      },
+    };
+
+    const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('');
+    const NUMBERS = '0123456789'.split('');
+    const PUNCTUATION = ['.', ',', ';', ':', "'", '-', '(', ')', '?', '!'];
+    const NEW_ROW_PUNCTUATION = new Set(['.', '?', '!']);
+    const ATTACHED_PUNCTUATION = new Set([',', ';', ':', "'", '-', '(', ')']);
+
+    function getClockSlot(indexInWord) {
+      const blockIndex = Math.floor(indexInWord / 4);
+      const posInBlock = indexInWord % 4;
+      const order = [
+        { slot: 'TL', label: 'Top-Left', col: 0, row: 0, rowInBlock: 0 },
+        { slot: 'TR', label: 'Top-Right', col: 1, row: 0, rowInBlock: 0 },
+        { slot: 'BR', label: 'Bottom-Right', col: 1, row: 1, rowInBlock: 1 },
+        { slot: 'BL', label: 'Bottom-Left', col: 0, row: 1, rowInBlock: 1 },
+      ];
+      return { ...order[posInBlock], blockIndex };
+    }
+
+    function parseElimayneseText(input, charStyles = []) {
+      const items = [];
+      let currentWord = null;
+      let currentNumber = null;
+      let unsupportedFound = false;
+      let consecutiveSpaces = 0;
+
+      function flushWord() {
+        if (currentWord && currentWord.tokens.length > 0) {
+          items.push({
+            type: 'word',
+            tokens: currentWord.tokens.slice(),
+          });
+        }
+        currentWord = null;
+      }
+
+      function flushNumber() {
+        if (currentNumber && currentNumber.digits.length > 0) {
+          items.push({
+            type: 'number',
+            digits: currentNumber.digits.slice(),
+          });
+        }
+        currentNumber = null;
+      }
+
+      function flushToken() {
+        flushWord();
+        flushNumber();
+      }
+
+      function flushExtraSpaces() {
+        if (consecutiveSpaces > 1) {
+          items.push({
+            type: 'spaceGap',
+            count: consecutiveSpaces - 1,
+          });
+        }
+        consecutiveSpaces = 0;
+      }
+
+      const chars = Array.from(input);
+      chars.forEach((rawChar, charIndex) => {
+        if (rawChar === '\n') {
+          flushToken();
+          consecutiveSpaces = 0;
+          items.push({ type: 'columnBreak' });
+          return;
+        }
+        if (rawChar === '\r') {
+          return;
+        }
+        if (/\s/.test(rawChar)) {
+          flushToken();
+          consecutiveSpaces += 1;
+          return;
+        }
+
+        flushExtraSpaces();
+
+        const style = charStyles[charIndex] || { bold: false, italic: false };
+        const lower = rawChar.toLowerCase();
+        if (GLYPH_DEFINITIONS[lower] && GLYPH_DEFINITIONS[lower].type === 'letter') {
+          flushNumber();
+          if (!currentWord) {
+            currentWord = { tokens: [] };
+          }
+          currentWord.tokens.push({
+            kind: 'letter',
+            char: lower,
+            charIndex,
+            bold: Boolean(style.bold),
+            italic: Boolean(style.italic),
+          });
+        } else if (GLYPH_DEFINITIONS[lower] && GLYPH_DEFINITIONS[lower].type === 'number') {
+          flushWord();
+          if (!currentNumber) {
+            currentNumber = { digits: [] };
+          }
+          currentNumber.digits.push({
+            char: lower,
+            charIndex,
+            bold: Boolean(style.bold),
+            italic: Boolean(style.italic),
+          });
+        } else if (ATTACHED_PUNCTUATION.has(lower)) {
+          flushNumber();
+          if (!currentWord) {
+            currentWord = { tokens: [] };
+          }
+          currentWord.tokens.push({
+            kind: 'punctuation',
+            char: lower,
+            charIndex,
+            bold: Boolean(style.bold),
+            italic: Boolean(style.italic),
+          });
+        } else if (NEW_ROW_PUNCTUATION.has(lower)) {
+          flushToken();
+          items.push({
+            type: 'sentencePunct',
+            char: lower,
+            charIndex,
+            bold: Boolean(style.bold),
+            italic: Boolean(style.italic),
+          });
+        } else {
+          unsupportedFound = true;
+        }
+      });
+
+      flushToken();
+      flushExtraSpaces();
+      return { items, unsupportedFound };
+    }
+
+    function layoutWord(wordItem, cellSize, wordIndex) {
+      const placements = [];
+      const tokens = wordItem.tokens || [];
+      const tokenCount = tokens.length;
+
+      let currentRow = 0;
+      let prevRowInBlock = null;
+      let prevBlockIndex = null;
+
+      for (let i = 0; i < tokenCount; i++) {
+        const entry = tokens[i];
+        const info = getClockSlot(i);
+
+        if (i === 0) {
+          currentRow = 0;
+        } else {
+          if (info.blockIndex !== prevBlockIndex) {
+            currentRow += 1;
+          } else if (info.rowInBlock !== prevRowInBlock) {
+            currentRow += 1;
+          }
+        }
+
+        placements.push({
+          char: entry.char,
+          charIndex: entry.charIndex,
+          bold: entry.bold,
+          italic: entry.italic,
+          indexInWord: i,
+          blockIndex: info.blockIndex,
+          slot: info.slot,
+          slotLabel: info.label,
+          col: info.col,
+          row: currentRow,
+          x: info.col * cellSize,
+          y: currentRow * cellSize,
+          size: cellSize,
+          wordIndex,
+          isPunctuation: entry.kind === 'punctuation',
+        });
+
+        prevRowInBlock = info.rowInBlock;
+        prevBlockIndex = info.blockIndex;
+      }
+
+      const maxCol = placements.reduce((acc, p) => Math.max(acc, p.col), 0);
+      const maxRow = placements.reduce((acc, p) => Math.max(acc, p.row), 0);
+
+      const baseWidth = placements.length > 0 ? (maxCol + 1) * cellSize : cellSize;
+      const baseHeight = placements.length > 0 ? (maxRow + 1) * cellSize : cellSize;
+
+      return {
+        placements,
+        attached: [],
+        width: baseWidth,
+        height: baseHeight,
+        blockCount: tokenCount > 0 ? Math.floor((tokenCount - 1) / 4) + 1 : 0,
+      };
+    }
+
+    function layoutNumber(numItem, cellSize, itemIndex) {
+      const digitSize = Math.round(cellSize * 1.15);
+      const digitGap = Math.round(cellSize * 0.14);
+      const placements = numItem.digits.map((digitEntry, idx) => ({
+        char: digitEntry.char,
+        charIndex: digitEntry.charIndex,
+        bold: digitEntry.bold,
+        italic: digitEntry.italic,
+        indexInNumber: idx,
+        x: 0,
+        y: idx * (digitSize + digitGap),
+        size: digitSize,
+        itemIndex,
+      }));
+
+      const totalHeight =
+        numItem.digits.length > 0
+          ? numItem.digits.length * digitSize + (numItem.digits.length - 1) * digitGap
+          : digitSize;
+
+      return {
+        placements,
+        width: digitSize,
+        height: totalHeight,
+      };
+    }
+
+    function renderElimayneseScriptSVG(items, options = {}) {
+      const showGrid = Boolean(options.showGrid);
+      const compact = Boolean(options.compact); // compact: one free-standing block, no page chrome
+      const rawFontSize = parseInt(options.fontSize, 10);
+      const fontSize = Number.isNaN(rawFontSize) ? 48 : Math.max(1, Math.min(100, rawFontSize));
+
+      const cellSize = fontSize;
+      const wordGapY = Math.max(4, Math.round(cellSize * (32 / 48)));
+      const colGapX = Math.max(8, Math.round(cellSize * (56 / 48)));
+      const padX = 28;
+      const padY = 28;
+      const viewportW =
+        scriptViewport && scriptViewport.clientWidth
+          ? Math.max(240, scriptViewport.clientWidth)
+          : 620;
+      const extraColumnAllowance = cellSize * 2 + colGapX;
+      const maxPageContentWidth = compact
+        ? 1000000
+        : Math.max(200, viewportW - padX * 2 + colGapX + extraColumnAllowance);
+      // Keep every page at a constant size the whole time.
+      const fixedPageWidth = Math.max(260, maxPageContentWidth + padX * 2);
+      const baseViewportHeight =
+        scriptViewport && scriptViewport.clientHeight
+          ? Math.max(cellSize * 2, scriptViewport.clientHeight)
+          : 760;
+      const compactColumnHeight = Math.max(cellSize * 2, parseInt(options.maxColumnHeight, 10) || 0);
+      const pageSlotHeight = compact
+        ? compactColumnHeight + padY * 2
+        : Math.round(baseViewportHeight * 1.85);
+      const singlePageContentHeight = Math.max(cellSize * 2, pageSlotHeight - padY * 2);
+      if (!items || items.length === 0) {
+        const emptyW = 320;
+        const emptyH = 140;
+        return `
+          <svg id="elimayneseOutputSvg" viewBox="0 0 ${emptyW} ${emptyH}" width="${emptyW}" height="${emptyH}" class="max-w-full h-auto select-none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="4" width="${emptyW - 8}" height="${emptyH - 8}" rx="14" fill="none" stroke="#D6CFC4" stroke-width="1.5" stroke-dasharray="5 5" />
+            <text x="${emptyW / 2}" y="${emptyH / 2 - 4}" text-anchor="middle" fill="#78716C" font-family="Inter, sans-serif" font-size="14" font-weight="500">
+              No Elimaynese glyphs yet
+            </text>
+            <text x="${emptyW / 2}" y="${emptyH / 2 + 18}" text-anchor="middle" fill="#A8A29E" font-family="Inter, sans-serif" font-size="12">
+              Type letters, numbers, or tap the keyboard below
+            </text>
+          </svg>
+        `;
+      }
+
+      const columns = [];
+      let currentColItems = [];
+      let currentColCursorY = 0;
+
+      // Stack words all the way down to the bottom of the page; if an item would leak onto
+      // the next page (or a newline/Enter columnBreak occurs), send it to the next column instead.
+      items.forEach((item, globalIndex) => {
+        if (item.type === 'columnBreak') {
+          columns.push(currentColItems);
+          currentColItems = [];
+          currentColCursorY = 0;
+          return;
+        }
+
+        let itemHeight = cellSize * 2;
+        if (item.type === 'word') {
+          itemHeight = layoutWord(item, cellSize, globalIndex).height;
+        } else if (item.type === 'number') {
+          itemHeight = layoutNumber(item, cellSize, globalIndex).height;
+        } else if (item.type === 'sentencePunct') {
+          itemHeight = Math.max(1, Math.round(cellSize * 0.92));
+        } else if (item.type === 'spaceGap') {
+          itemHeight = Math.max(1, Math.round(item.count * (cellSize * 0.75 + wordGapY) - wordGapY));
+        }
+
+        const projectedHeight =
+          currentColItems.length === 0 ? itemHeight : currentColCursorY + wordGapY + itemHeight;
+        const wouldLeakNextPage =
+          currentColItems.length > 0 && projectedHeight > singlePageContentHeight;
+
+        if (currentColItems.length > 0 && wouldLeakNextPage) {
+          columns.push(currentColItems);
+          currentColItems = [{ item, globalIndex }];
+          currentColCursorY = itemHeight;
+        } else {
+          currentColItems.push({ item, globalIndex });
+          currentColCursorY = projectedHeight;
+        }
+      });
+      if (currentColItems.length > 0) {
+        columns.push(currentColItems);
+      }
+
+      const laidOutColumns = columns.map((colItems, colIdx) => {
+        let cursorY = 0;
+        let maxColWidth = cellSize * 2;
+        const nodes = [];
+
+        colItems.forEach(({ item, globalIndex }) => {
+          if (item.type === 'spaceGap') {
+            cursorY += Math.max(1, Math.round(item.count * (cellSize * 0.75 + wordGapY)));
+            return;
+          }
+          if (item.type === 'word') {
+            const wLayout = layoutWord(item, cellSize, globalIndex);
+            nodes.push({
+              kind: 'word',
+              x: 0,
+              y: cursorY,
+              layout: wLayout,
+            });
+            maxColWidth = Math.max(maxColWidth, wLayout.width);
+            cursorY += wLayout.height + wordGapY;
+          } else if (item.type === 'number') {
+            const nLayout = layoutNumber(item, cellSize, globalIndex);
+            nodes.push({
+              kind: 'number',
+              x: 0,
+              y: cursorY,
+              layout: nLayout,
+            });
+            maxColWidth = Math.max(maxColWidth, nLayout.width);
+            cursorY += nLayout.height + wordGapY;
+          } else if (item.type === 'sentencePunct') {
+            const pSize = Math.round(cellSize * 0.92);
+            nodes.push({
+              kind: 'sentencePunct',
+              char: item.char,
+              charIndex: item.charIndex,
+              bold: item.bold,
+              italic: item.italic,
+              x: 0,
+              y: cursorY,
+              size: pSize,
+              itemIndex: globalIndex,
+            });
+            maxColWidth = Math.max(maxColWidth, pSize);
+            cursorY += pSize + wordGapY;
+          }
+        });
+
+        // Extend filled columns all the way down to the bottom of the page.
+        const contentBottomY = Math.max(cellSize * 2, cursorY - wordGapY);
+        const colHeight =
+          colItems.length > 0 && contentBottomY <= singlePageContentHeight
+            ? singlePageContentHeight
+            : contentBottomY;
+        return {
+          colIdx,
+          width: maxColWidth,
+          height: colHeight,
+          nodes,
+        };
+      });
+
+      // Fill columns left-to-right all the way across the page width up to
+      // maxPageContentWidth before advancing to the next page.
+      const pages = [];
+      let currentPageCols = [];
+      let currentRowWidth = 0;
+
+      laidOutColumns.forEach((col) => {
+        const addedWidth = currentPageCols.length === 0 ? col.width : colGapX + col.width;
+        const nextRowWidth = currentRowWidth + addedWidth;
+
+        if (currentPageCols.length > 0 && nextRowWidth > maxPageContentWidth) {
+          pages.push(currentPageCols);
+          currentPageCols = [col];
+          currentRowWidth = col.width;
+        } else {
+          currentPageCols.push(col);
+          currentRowWidth = nextRowWidth;
+        }
+      });
+      if (currentPageCols.length > 0) {
+        pages.push(currentPageCols);
+      }
+
+      const maxPageWidth = fixedPageWidth;
+      const svgChunks = [];
+
+      let lastPlacedGlyph = null;
+      let firstPlacedGlyph = null;
+
+      pages.forEach((pageCols, pageIdx) => {
+        let cursorX = padX;
+        const pageFrameTop = pageIdx * pageSlotHeight;
+        const pageFrameBottom = pageFrameTop + pageSlotHeight;
+        const pageBoxWidth = fixedPageWidth;
+
+        if (!compact) svgChunks.push(`
+          <rect
+            class="page-frame-chrome"
+            x="0"
+            y="${pageFrameTop}"
+            width="${pageBoxWidth}"
+            height="${pageSlotHeight}"
+            fill="rgba(255, 255, 255, 0.35)"
+            stroke="rgba(180, 83, 9, 0.22)"
+            stroke-width="1.5"
+          />
+          <text
+            class="page-frame-chrome"
+            x="${pageBoxWidth - 14}"
+            y="${pageFrameTop + 18}"
+            text-anchor="end"
+            fill="#92400E"
+            font-family="Inter, sans-serif"
+            font-size="11"
+            font-weight="700"
+          >Page ${pageIdx + 1} of ${pages.length}</text>
+        `);
+
+        if (pageIdx < pages.length - 1) {
+          const dividerY = pageFrameBottom;
+          const badgeW = 166;
+          const badgeH = 20;
+          const badgeX = (pageBoxWidth - badgeW) / 2;
+          svgChunks.push(`
+            <g class="page-break-marker" pointer-events="none">
+              <rect
+                x="0"
+                y="${dividerY - 6}"
+                width="${pageBoxWidth}"
+                height="12"
+                fill="rgba(242, 239, 233, 0.92)"
+              />
+              <line
+                x1="0"
+                y1="${dividerY}"
+                x2="${pageBoxWidth}"
+                y2="${dividerY}"
+                stroke="#B45309"
+                stroke-width="2"
+                stroke-dasharray="7 5"
+              />
+              <rect
+                x="${badgeX}"
+                y="${dividerY - badgeH / 2}"
+                width="${badgeW}"
+                height="${badgeH}"
+                rx="10"
+                fill="#FEF3C7"
+                stroke="#D97706"
+                stroke-width="1.25"
+              />
+              <text
+                x="${pageBoxWidth / 2}"
+                y="${dividerY + 3.5}"
+                text-anchor="middle"
+                fill="#92400E"
+                font-family="Inter, sans-serif"
+                font-size="10"
+                font-weight="700"
+                letter-spacing="0.04em"
+              >END OF PAGE ${pageIdx + 1}</text>
+            </g>
+          `);
+        }
+
+        pageCols.forEach((col) => {
+          const colOriginX = cursorX;
+          const colOriginY = pageFrameTop + padY;
+
+          if (showGrid) {
+            svgChunks.push(`
+              <rect
+                x="${colOriginX - 8}"
+                y="${colOriginY - 8}"
+                width="${col.width + 16}"
+                height="${col.height + 16}"
+                rx="12"
+                fill="rgba(180, 83, 9, 0.03)"
+                stroke="rgba(180, 83, 9, 0.25)"
+                stroke-width="1"
+                stroke-dasharray="4 4"
+              />
+            `);
+          }
+
+          col.nodes.forEach((node) => {
+            const nx = colOriginX + node.x;
+            const ny = colOriginY + node.y;
+
+            if (node.kind === 'word') {
+              const { placements, attached, width, height } = node.layout;
+
+              if (showGrid) {
+                const colsCount = Math.max(2, Math.round(width / cellSize));
+                const rowsCount = Math.max(2, Math.round(height / cellSize));
+                for (let r = 0; r < rowsCount; r++) {
+                  for (let c = 0; c < colsCount; c++) {
+                    const gx = nx + c * cellSize;
+                    const gy = ny + r * cellSize;
+                    svgChunks.push(`
+                      <rect
+                        x="${gx}"
+                        y="${gy}"
+                        width="${cellSize}"
+                        height="${cellSize}"
+                        fill="none"
+                        stroke="rgba(120, 113, 108, 0.35)"
+                        stroke-width="1"
+                      />
+                    `);
+                  }
+                }
+              }
+
+              placements.forEach((p) => {
+                const def = GLYPH_DEFINITIONS[p.char];
+                const gx = nx + p.x;
+                const gy = ny + p.y;
+                const scaleFactor = p.size / 100;
+                const italicTransform = p.italic ? ' translate(14, 0) skewX(-16)' : '';
+                const boldClass = p.bold ? ' script-bold' : '';
+
+                const glyphMeta = {
+                  x: gx,
+                  y: gy,
+                  size: p.size,
+                  charIndex: p.charIndex,
+                  pageIdx,
+                  colOriginX,
+                  colOriginY,
+                  nodeX: nx,
+                  nodeY: ny,
+                };
+                if (!firstPlacedGlyph) firstPlacedGlyph = glyphMeta;
+                lastPlacedGlyph = glyphMeta;
+
+                svgChunks.push(`
+                  <g
+                    class="glyph-interactive cursor-pointer${boldClass}"
+                    data-inspect-type="${p.isPunctuation ? 'attached-punct' : 'letter'}"
+                    data-label="${p.isPunctuation ? def.label : ''}"
+                    data-char="${p.char}"
+                    data-char-index="${p.charIndex}"
+                    data-block="${p.blockIndex + 1}"
+                    data-slot="${p.slot}"
+                    data-slot-label="${p.slotLabel}"
+                    data-word-num="${p.wordIndex + 1}"
+                    transform="translate(${gx}, ${gy})"
+                  >
+                    <rect x="0" y="0" width="${p.size}" height="${p.size}" fill="transparent" />
+                    <g transform="scale(${scaleFactor})${italicTransform}">
+                      ${def.renderSvgInner()}
+                    </g>
+                    ${
+                      showGrid
+                        ? `<text x="4" y="12" fill="#B45309" font-family="Inter, sans-serif" font-size="9.5" font-weight="700">${p.slot}·${p.char}</text>`
+                        : ''
+                    }
+                  </g>
+                `);
+              });
+
+              attached.forEach((att) => {
+                const pDef = GLYPH_DEFINITIONS[att.char];
+                const ax = nx + att.x;
+                const ay = ny + att.y;
+                const scaleFactor = att.size / 100;
+                const italicTransform = att.italic ? ' translate(14, 0) skewX(-16)' : '';
+                const boldClass = att.bold ? ' script-bold' : '';
+
+                svgChunks.push(`
+                  <g
+                    class="glyph-interactive cursor-pointer${boldClass}"
+                    data-inspect-type="attached-punct"
+                    data-char="${att.char}"
+                    data-char-index="${att.charIndex}"
+                    data-label="${pDef.label}"
+                    data-word-num="${att.wordIndex + 1}"
+                    transform="translate(${ax}, ${ay})"
+                  >
+                    <rect x="0" y="0" width="${att.size}" height="${att.size}" fill="transparent" />
+                    <g transform="scale(${scaleFactor})${italicTransform}">
+                      ${pDef.renderSvgInner()}
+                    </g>
+                    ${
+                      showGrid
+                        ? `<text x="3" y="11" fill="#B45309" font-family="Inter, sans-serif" font-size="9" font-weight="700">${att.char}</text>`
+                        : ''
+                    }
+                  </g>
+                `);
+              });
+            } else if (node.kind === 'number') {
+              node.layout.placements.forEach((dp) => {
+                const nDef = GLYPH_DEFINITIONS[dp.char];
+                const dx = nx + dp.x;
+                const dy = ny + dp.y;
+                const scaleFactor = dp.size / 100;
+                const italicTransform = dp.italic ? ' translate(14, 0) skewX(-16)' : '';
+                const boldClass = dp.bold ? ' script-bold' : '';
+
+                const glyphMeta = {
+                  x: dx,
+                  y: dy,
+                  size: dp.size,
+                  charIndex: dp.charIndex,
+                  pageIdx,
+                  colOriginX,
+                  colOriginY,
+                  nodeX: nx,
+                  nodeY: ny,
+                };
+                if (!firstPlacedGlyph) firstPlacedGlyph = glyphMeta;
+                lastPlacedGlyph = glyphMeta;
+
+                if (showGrid) {
+                  svgChunks.push(`
+                    <rect
+                      x="${dx}"
+                      y="${dy}"
+                      width="${dp.size}"
+                      height="${dp.size}"
+                      rx="6"
+                      fill="none"
+                      stroke="rgba(180, 83, 9, 0.35)"
+                      stroke-width="1"
+                      stroke-dasharray="2 2"
+                    />
+                  `);
+                }
+
+                svgChunks.push(`
+                  <g
+                    class="glyph-interactive cursor-pointer${boldClass}"
+                    data-inspect-type="number"
+                    data-char="${dp.char}"
+                    data-char-index="${dp.charIndex}"
+                    data-desc="${nDef.desc}"
+                    transform="translate(${dx}, ${dy})"
+                  >
+                    <rect x="0" y="0" width="${dp.size}" height="${dp.size}" fill="transparent" />
+                    <g transform="scale(${scaleFactor})${italicTransform}">
+                      ${nDef.renderSvgInner()}
+                    </g>
+                    ${
+                      showGrid
+                        ? `<text x="4" y="12" fill="#B45309" font-family="Inter, sans-serif" font-size="9.5" font-weight="700">#${dp.char}</text>`
+                        : ''
+                    }
+                  </g>
+                `);
+              });
+            } else if (node.kind === 'sentencePunct') {
+              const pDef = GLYPH_DEFINITIONS[node.char];
+              const scaleFactor = node.size / 100;
+              const italicTransform = node.italic ? ' translate(14, 0) skewX(-16)' : '';
+              const boldClass = node.bold ? ' script-bold' : '';
+
+              const glyphMeta = {
+                x: nx,
+                y: ny,
+                size: node.size,
+                charIndex: node.charIndex,
+                pageIdx,
+                colOriginX,
+                colOriginY,
+                nodeX: nx,
+                nodeY: ny,
+              };
+              if (!firstPlacedGlyph) firstPlacedGlyph = glyphMeta;
+              lastPlacedGlyph = glyphMeta;
+
+              if (showGrid) {
+                svgChunks.push(`
+                  <rect
+                    x="${nx}"
+                    y="${ny}"
+                    width="${node.size}"
+                    height="${node.size}"
+                    fill="none"
+                    stroke="rgba(180, 83, 9, 0.35)"
+                    stroke-width="1"
+                    stroke-dasharray="3 2"
+                  />
+                `);
+              }
+
+              svgChunks.push(`
+                <g
+                  class="glyph-interactive cursor-pointer${boldClass}"
+                  data-inspect-type="sentence-punct"
+                  data-char="${node.char}"
+                  data-char-index="${node.charIndex}"
+                  data-label="${pDef.label}"
+                  transform="translate(${nx}, ${ny})"
+                >
+                  <rect x="0" y="0" width="${node.size}" height="${node.size}" fill="transparent" />
+                  <g transform="scale(${scaleFactor})${italicTransform}">
+                    ${pDef.renderSvgInner()}
+                  </g>
+                  ${
+                    showGrid
+                      ? `<text x="4" y="12" fill="#B45309" font-family="Inter, sans-serif" font-size="9.5" font-weight="700">ROW ${node.char}</text>`
+                      : ''
+                  }
+                </g>
+              `);
+            }
+          });
+
+          cursorX += col.width + colGapX;
+        });
+      });
+
+      const activeCaretPos =
+        typeof options.caretPos === 'number' ? options.caretPos : null;
+      const rawSourceText = typeof options.rawText === 'string' ? options.rawText : '';
+
+      if (activeCaretPos !== null && pages.length > 0) {
+        let caretX = padX;
+        let caretY = padY;
+        let caretH = cellSize;
+
+        if (activeCaretPos === 0 && firstPlacedGlyph) {
+          caretX = Math.max(6, firstPlacedGlyph.x - 5);
+          caretY = firstPlacedGlyph.y;
+          caretH = firstPlacedGlyph.size;
+        } else if (lastPlacedGlyph) {
+          const textBeforeCaret = rawSourceText.slice(0, activeCaretPos);
+          const trailingNewlines = (textBeforeCaret.match(/\n+$/) || [''])[0].length;
+          const trailingSpaces = (textBeforeCaret.match(/ +$/) || [''])[0].length;
+
+          if (trailingNewlines > 0) {
+            const targetPageIdx = Math.min(
+              pages.length - 1,
+              lastPlacedGlyph.pageIdx + trailingNewlines
+            );
+            const targetPageCols = pages[targetPageIdx];
+            let targetColX = padX;
+            if (targetPageCols && targetPageCols.length > 0) {
+              for (let c = 0; c < targetPageCols.length - 1; c++) {
+                targetColX += targetPageCols[c].width + colGapX;
+              }
+            }
+            caretX = targetColX;
+            caretY = targetPageIdx * pageSlotHeight + padY;
+            caretH = cellSize;
+          } else if (trailingSpaces > 0) {
+            const extraGap =
+              trailingSpaces > 1
+                ? Math.round((trailingSpaces - 1) * (cellSize * 0.75 + wordGapY))
+                : wordGapY;
+            const nextY = lastPlacedGlyph.y + lastPlacedGlyph.size + extraGap;
+            const currentPageBottom = (lastPlacedGlyph.pageIdx + 1) * pageSlotHeight - padY;
+            if (nextY + cellSize > currentPageBottom) {
+              // If the space pushes the next word to the next column/page
+              const nextPageIdx = Math.min(pages.length - 1, lastPlacedGlyph.pageIdx + 1);
+              caretX =
+                lastPlacedGlyph.colOriginX + cellSize * 2 + colGapX <= maxPageWidth - padX
+                  ? lastPlacedGlyph.colOriginX + cellSize * 2 + colGapX
+                  : padX;
+              caretY =
+                lastPlacedGlyph.colOriginX + cellSize * 2 + colGapX <= maxPageWidth - padX
+                  ? lastPlacedGlyph.pageIdx * pageSlotHeight + padY
+                  : nextPageIdx * pageSlotHeight + padY;
+            } else {
+              caretX = lastPlacedGlyph.colOriginX;
+              caretY = nextY;
+            }
+            caretH = cellSize;
+          } else {
+            caretX = Math.min(maxPageWidth - 10, lastPlacedGlyph.x + lastPlacedGlyph.size + 4);
+            caretY = lastPlacedGlyph.y;
+            caretH = lastPlacedGlyph.size;
+          }
+        }
+
+        svgChunks.push(`
+          <g id="activeOutputCaret" data-caret-x="${caretX}" data-caret-y="${caretY}" data-caret-h="${caretH}" pointer-events="none">
+            <rect
+              x="${Math.max(2, caretX - 4)}"
+              y="${Math.max(2, caretY - 2)}"
+              width="11"
+              height="${caretH + 4}"
+              rx="5"
+              fill="rgba(245, 158, 11, 0.28)"
+            />
+            <line
+              x1="${caretX}"
+              y1="${caretY}"
+              x2="${caretX}"
+              y2="${caretY + caretH}"
+              stroke="#B45309"
+              stroke-width="3"
+              stroke-linecap="round"
+              class="script-live-caret"
+            />
+          </g>
+        `);
+      }
+
+      const totalSvgWidth = Math.max(260, maxPageWidth);
+      const totalPages = Math.max(1, pages.length);
+      const maxSvgHeight = totalPages * pageSlotHeight;
+
+      return `
+        <svg
+          id="elimayneseOutputSvg"
+          viewBox="0 0 ${totalSvgWidth} ${maxSvgHeight}"
+          width="${totalSvgWidth}"
+          height="${maxSvgHeight}"
+          data-total-pages="${totalPages}"
+          data-page-slot-height="${pageSlotHeight}"
+          class="block w-full h-auto text-ink select-none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          ${svgChunks.join('\n')}
+        </svg>
+      `;
+    }
+
+    function createGlyphCardSvg(char, extraClass = 'w-8 h-8', options = {}) {
+      const def = GLYPH_DEFINITIONS[char];
+      if (!def) return '';
+      const boldClass = options.isBold ? ' script-bold' : '';
+      const innerGroup = options.isItalic
+        ? `<g transform="translate(14, 0) skewX(-16)">${def.renderSvgInner()}</g>`
+        : def.renderSvgInner();
+      return `
+        <svg viewBox="0 0 100 100" class="${extraClass}${boldClass} text-ink pointer-events-none" aria-hidden="true">
+          ${innerGroup}
+        </svg>
+      `;
+    }
+
+    const state = {
+      text: '',
+      charStyles: [],
+      selectedIndices: new Set(),
+      lastClickedIndex: null,
+      showGrid: false,
+      showKeyboard: true,
+      showKeyLatin: true,
+      isBold: false,
+      isItalic: false,
+      fontSize: 48,
+      inputMode: 'elimaynese',
+      outputAsLatin: false,
+      outputMode: 'select',
+      outputStrokes: [],
+      outputLabels: [],
+      activeOutputLabelIndex: -1,
+    };
+
+    function syncCharStylesWithText(nextText, editStart = null, deletedCount = 0, insertedCount = 0) {
+      const nextChars = Array.from(nextText);
+      if (
+        typeof editStart === 'number' &&
+        editStart >= 0 &&
+        state.charStyles.length - deletedCount + insertedCount === nextChars.length
+      ) {
+        const insertedStyles = Array.from({ length: insertedCount }, () => ({
+          bold: state.isBold,
+          italic: state.isItalic,
+        }));
+        state.charStyles = [
+          ...state.charStyles.slice(0, editStart),
+          ...insertedStyles,
+          ...state.charStyles.slice(editStart + deletedCount),
+        ];
+      } else {
+        state.charStyles = nextChars.map((_, idx) =>
+          state.charStyles[idx]
+            ? { ...state.charStyles[idx] }
+            : { bold: state.isBold, italic: state.isItalic }
+        );
+      }
+      state.selectedIndices.forEach((idx) => {
+        if (idx >= nextChars.length) state.selectedIndices.delete(idx);
+      });
+    }
+
+    function applyTextChange(nextText, editStart = null, deletedCount = 0, insertedCount = 0) {
+      state.text = nextText;
+      syncCharStylesWithText(nextText, editStart, deletedCount, insertedCount);
+    }
+
+    const elimayneseSourceBox = document.getElementById('elimayneseSourceBox');
+    const latinInput = document.getElementById('latinInput');
+    const modeElimayneseBtn = document.getElementById('modeElimayneseBtn');
+    const modeLatinBtn = document.getElementById('modeLatinBtn');
+    const toggleBoldBtn = document.getElementById('toggleBoldBtn');
+    const toggleItalicBtn = document.getElementById('toggleItalicBtn');
+    const sourcePanelTitle = document.getElementById('sourcePanelTitle');
+    const scriptViewport = document.getElementById('scriptViewport');
+    const toggleOutputLatinBtn = document.getElementById('toggleOutputLatinBtn');
+    const outputLatinView = document.getElementById('outputLatinView');
+    const outputSelectBtn = document.getElementById('outputSelectBtn');
+    const outputDrawBtn = document.getElementById('outputDrawBtn');
+    const outputEraseBtn = document.getElementById('outputEraseBtn');
+    const outputTypeBtn = document.getElementById('outputTypeBtn');
+    const outputTextMode = document.getElementById('outputTextMode');
+    const outputPenColor = document.getElementById('outputPenColor');
+    const clearOutputEditsBtn = document.getElementById('clearOutputEditsBtn');
+    const outputEditHint = document.getElementById('outputEditHint');
+    const charCountBadge = document.getElementById('charCountBadge');
+    const wordCountBadge = document.getElementById('wordCountBadge');
+    const unsupportedNotice = document.getElementById('unsupportedNotice');
+    const toggleGridBtn = document.getElementById('toggleGridBtn');
+    const toggleKeyboardBtn = document.getElementById('toggleKeyboardBtn');
+    const keyboardPanel = document.getElementById('keyboardPanel');
+    const showKeyLatinToggle = document.getElementById('showKeyLatinToggle');
+    const fontSizeInput = document.getElementById('fontSizeInput');
+    const clearInputBtn = document.getElementById('clearInputBtn');
+    const letterKeysGrid = document.getElementById('letterKeysGrid');
+    const numberKeysGrid = document.getElementById('numberKeysGrid');
+    const punctKeysRow = document.getElementById('punctKeysRow');
+    const keySpaceBtn = document.getElementById('keySpaceBtn');
+    const keyBackspaceBtn = document.getElementById('keyBackspaceBtn');
+    const referenceModal = document.getElementById('referenceModal');
+    const openReferenceBtn = document.getElementById('openReferenceBtn');
+    const closeReferenceBtn = document.getElementById('closeReferenceBtn');
+    const referenceAlphabetGrid = document.getElementById('referenceAlphabetGrid');
+    const referenceNumbersGrid = document.getElementById('referenceNumbersGrid');
+    const referencePunctGrid = document.getElementById('referencePunctGrid');
+    const inspectorStatusText = document.getElementById('inspectorStatusText');
+    const inspectorBadge = document.getElementById('inspectorBadge');
+    const copySvgBtn = document.getElementById('copySvgBtn');
+    const downloadSvgBtn = document.getElementById('downloadSvgBtn');
+    const downloadPngBtn = document.getElementById('downloadPngBtn');
+    const statusToast = document.getElementById('statusToast');
+    const statusToastText = document.getElementById('statusToastText');
+
+    let toastTimeout = null;
+    function showToast(message) {
+      statusToastText.textContent = message;
+      statusToast.classList.remove('opacity-0', 'translate-y-2');
+      statusToast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        statusToast.classList.remove('opacity-100', 'translate-y-0');
+        statusToast.classList.add('opacity-0', 'translate-y-2');
+      }, 2000);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderElimayneseSourceBox() {
+      const chars = Array.from(state.text);
+      if (chars.length === 0) {
+        elimayneseSourceBox.innerHTML = `
+          <div class="flex flex-wrap items-center gap-2 min-h-[82px] text-sm text-stone-400 select-none">
+            <span>Type directly in Elimaynese (letters a–z, numbers 0–9, punctuation .,',:;()?!) or tap keys below...</span>
+            ${document.activeElement === elimayneseSourceBox ? '<span class="source-caret" aria-hidden="true"></span>' : ''}
+          </div>
+        `;
+        elimayneseSourceBox.scrollTop = 0;
+        return;
+      }
+
+      const tokenHtml = chars.map((ch, idx) => {
+        if (ch === ' ') {
+          return `
+            <span
+              class="inline-flex items-center justify-center h-9 px-2 rounded-lg bg-parchment/90 border border-dashed border-stone-300 text-[10px] font-semibold uppercase tracking-wider text-stone-400 select-none align-middle mx-0.5"
+              title="Word space"
+            >sp</span>
+          `;
+        }
+        if (ch === '\n') {
+          return `<span class="basis-full h-0 block"></span>`;
+        }
+        const lower = ch.toLowerCase();
+        const style = state.charStyles[idx] || { bold: false, italic: false };
+        const isSelected = state.selectedIndices.has(idx);
+        if (GLYPH_DEFINITIONS[lower]) {
+          const hintStyle = [
+            style.bold ? 'font-bold text-ink' : 'font-semibold text-stone-500',
+            style.italic ? 'italic' : '',
+          ].filter(Boolean).join(' ');
+          const hint = state.showKeyLatin
+            ? `<span class="text-[10px] ${hintStyle} leading-none mt-0.5">${escapeHtml(lower)}</span>`
+            : '';
+          return `
+            <span
+              class="source-glyph-token${isSelected ? ' is-selected' : ''} inline-flex flex-col items-center justify-center px-1.5 py-1 rounded-xl bg-white border border-borderWarm shadow-2xs align-middle m-0.5 select-none cursor-pointer transition"
+              data-source-char="${escapeHtml(lower)}"
+              data-char-index="${idx}"
+              title="Click to select '${escapeHtml(lower)}' (Shift+click for range)"
+            >
+              ${createGlyphCardSvg(lower, 'w-7 h-7', { isBold: style.bold, isItalic: style.italic })}
+              ${hint}
+            </span>
+          `;
+        }
+        return `
+          <span
+            class="inline-flex items-center justify-center h-9 px-2 rounded-lg bg-stone-100 border border-stone-200 text-xs font-medium text-stone-500 align-middle mx-0.5"
+            title="Skipped character"
+          >${escapeHtml(ch)}</span>
+        `;
+      }).join('');
+
+      elimayneseSourceBox.innerHTML = `
+        <div class="flex flex-wrap items-center content-start gap-1 min-h-[82px]">
+          ${tokenHtml}
+          ${document.activeElement === elimayneseSourceBox ? '<span class="source-caret" aria-hidden="true"></span>' : ''}
+        </div>
+      `;
+
+      const scrollSourceToActiveRow = () => {
+        const caret = elimayneseSourceBox.querySelector('.source-caret');
+        if (caret) {
+          const boxRect = elimayneseSourceBox.getBoundingClientRect();
+          const caretRect = caret.getBoundingClientRect();
+          const bottomOverflow = caretRect.bottom - boxRect.bottom + 12;
+          const topOverflow = boxRect.top - caretRect.top + 12;
+          if (bottomOverflow > 0) {
+            elimayneseSourceBox.scrollTop += bottomOverflow;
+          } else if (topOverflow > 0) {
+            elimayneseSourceBox.scrollTop -= topOverflow;
+          }
+        }
+        elimayneseSourceBox.scrollTop = Math.max(
+          elimayneseSourceBox.scrollTop,
+          elimayneseSourceBox.scrollHeight - elimayneseSourceBox.clientHeight
+        );
+      };
+
+      scrollSourceToActiveRow();
+      requestAnimationFrame(scrollSourceToActiveRow);
+    }
+
+    function insertAtCursor(str) {
+      const insertedLen = Array.from(str).length;
+      if (state.inputMode === 'latin') {
+        const start = latinInput.selectionStart ?? state.text.length;
+        const end = latinInput.selectionEnd ?? state.text.length;
+        const nextVal = state.text.slice(0, start) + str + state.text.slice(end);
+        applyTextChange(nextVal, start, end - start, insertedLen);
+        latinInput.value = nextVal;
+        updateAll({ syncLatin: false });
+        const nextPos = start + str.length;
+        latinInput.focus();
+        latinInput.setSelectionRange(nextPos, nextPos);
+      } else {
+        const start = Array.from(state.text).length;
+        applyTextChange(state.text + str, start, 0, insertedLen);
+        updateAll({ syncLatin: true });
+        elimayneseSourceBox.focus();
+      }
+    }
+
+    function handleBackspace() {
+      if (state.inputMode === 'latin') {
+        const start = latinInput.selectionStart ?? state.text.length;
+        const end = latinInput.selectionEnd ?? state.text.length;
+        if (start !== end) {
+          const nextVal = state.text.slice(0, start) + state.text.slice(end);
+          applyTextChange(nextVal, start, end - start, 0);
+          latinInput.value = nextVal;
+          updateAll({ syncLatin: false });
+          latinInput.focus();
+          latinInput.setSelectionRange(start, start);
+        } else if (start > 0) {
+          const nextVal = state.text.slice(0, start - 1) + state.text.slice(start);
+          applyTextChange(nextVal, start - 1, 1, 0);
+          latinInput.value = nextVal;
+          updateAll({ syncLatin: false });
+          latinInput.focus();
+          latinInput.setSelectionRange(start - 1, start - 1);
+        }
+      } else {
+        const chars = Array.from(state.text);
+        if (chars.length > 0) {
+          applyTextChange(chars.slice(0, -1).join(''), chars.length - 1, 1, 0);
+          updateAll({ syncLatin: true });
+        }
+        elimayneseSourceBox.focus();
+      }
+    }
+
+    elimayneseSourceBox.addEventListener('click', (e) => {
+      const token = e.target.closest('.source-glyph-token');
+      if (!token) {
+        if (state.selectedIndices.size > 0) {
+          state.selectedIndices.clear();
+          state.lastClickedIndex = null;
+          renderElimayneseSourceBox();
+          syncFormattingUI();
+        }
+        return;
+      }
+      const idx = parseInt(token.getAttribute('data-char-index'), 10);
+      if (Number.isNaN(idx)) return;
+
+      if (e.shiftKey && state.lastClickedIndex !== null) {
+        const from = Math.min(state.lastClickedIndex, idx);
+        const to = Math.max(state.lastClickedIndex, idx);
+        state.selectedIndices.clear();
+        for (let i = from; i <= to; i++) {
+          state.selectedIndices.add(i);
+        }
+      } else if (e.metaKey || e.ctrlKey) {
+        if (state.selectedIndices.has(idx)) {
+          state.selectedIndices.delete(idx);
+        } else {
+          state.selectedIndices.add(idx);
+        }
+        state.lastClickedIndex = idx;
+      } else {
+        if (state.selectedIndices.size === 1 && state.selectedIndices.has(idx)) {
+          state.selectedIndices.clear();
+          state.lastClickedIndex = null;
+        } else {
+          state.selectedIndices.clear();
+          state.selectedIndices.add(idx);
+          state.lastClickedIndex = idx;
+        }
+      }
+      renderElimayneseSourceBox();
+      syncFormattingUI();
+    });
+
+    elimayneseSourceBox.addEventListener('focus', renderElimayneseSourceBox);
+    elimayneseSourceBox.addEventListener('blur', renderElimayneseSourceBox);
+
+    elimayneseSourceBox.addEventListener('keydown', (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (e.key === 'Backspace') {
+        e.preventDefault();
+        handleBackspace();
+        return;
+      }
+      if (e.key === ' ') {
+        e.preventDefault();
+        insertAtCursor(' ');
+        return;
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        insertAtCursor('\n');
+        return;
+      }
+      if (e.key.length === 1) {
+        const lower = e.key.toLowerCase();
+        if (GLYPH_DEFINITIONS[lower]) {
+          e.preventDefault();
+          insertAtCursor(lower);
+        }
+      }
+    });
+
+    elimayneseSourceBox.addEventListener('paste', (e) => {
+      e.preventDefault();
+      const pasted = (e.clipboardData || window.clipboardData).getData('text') || '';
+      if (pasted) {
+        insertAtCursor(pasted);
+      }
+    });
+
+    latinInput.addEventListener('input', (e) => {
+      const prevLen = Array.from(state.text).length;
+      const nextVal = e.target.value;
+      const nextLen = Array.from(nextVal).length;
+      const caret = e.target.selectionStart ?? nextLen;
+      const diff = nextLen - prevLen;
+      if (diff > 0) {
+        applyTextChange(nextVal, Math.max(0, caret - diff), 0, diff);
+      } else if (diff < 0) {
+        applyTextChange(nextVal, Math.max(0, caret), -diff, 0);
+      } else {
+        applyTextChange(nextVal);
+      }
+      updateAll({ syncLatin: false });
+    });
+
+    latinInput.addEventListener('select', syncFormattingUI);
+    latinInput.addEventListener('keyup', syncFormattingUI);
+    latinInput.addEventListener('mouseup', syncFormattingUI);
+
+    modeElimayneseBtn.addEventListener('click', () => setInputMode('elimaynese'));
+    modeLatinBtn.addEventListener('click', () => setInputMode('latin'));
+
+    function setInputMode(mode) {
+      state.inputMode = mode === 'latin' ? 'latin' : 'elimaynese';
+      const isLatin = state.inputMode === 'latin';
+
+      modeElimayneseBtn.setAttribute('aria-pressed', String(!isLatin));
+      modeLatinBtn.setAttribute('aria-pressed', String(isLatin));
+
+      modeElimayneseBtn.className = isLatin
+        ? 'px-2.5 py-1 rounded-[10px] text-xs font-medium text-stone-600 hover:text-ink transition cursor-pointer'
+        : 'px-2.5 py-1 rounded-[10px] text-xs font-semibold bg-ink text-paper shadow-2xs transition cursor-pointer';
+
+      modeLatinBtn.className = isLatin
+        ? 'px-2.5 py-1 rounded-[10px] text-xs font-semibold bg-ink text-paper shadow-2xs transition cursor-pointer'
+        : 'px-2.5 py-1 rounded-[10px] text-xs font-medium text-stone-600 hover:text-ink transition cursor-pointer';
+
+      sourcePanelTitle.textContent = isLatin ? 'Latin / English Source' : 'Elimaynese Source';
+      elimayneseSourceBox.classList.toggle('hidden', isLatin);
+      latinInput.classList.toggle('hidden', !isLatin);
+
+      if (isLatin) {
+        latinInput.value = state.text;
+      } else {
+        renderElimayneseSourceBox();
+      }
+      syncFormattingUI();
+    }
+
+    function bindGlyphInspectorEvents() {
+      scriptViewport.querySelectorAll('.glyph-interactive').forEach((el) => {
+        const inspect = () => {
+          const type = el.getAttribute('data-inspect-type');
+          const ch = el.getAttribute('data-char') || '';
+          if (type === 'letter') {
+            const wordNum = el.getAttribute('data-word-num') || '1';
+            const block = el.getAttribute('data-block') || '1';
+            const slot = el.getAttribute('data-slot') || '';
+            const slotLabel = el.getAttribute('data-slot-label') || '';
+            inspectorStatusText.textContent = `Word ${wordNum} · Block ${block} · ${slotLabel} (${slot}) → "${ch}"`;
+            inspectorBadge.textContent = `${slot} · ${ch.toUpperCase()}`;
+          } else if (type === 'attached-punct') {
+            const label = el.getAttribute('data-label') || 'Punctuation';
+            inspectorStatusText.textContent = `${label} ("${ch}") attached to Word ${el.getAttribute('data-word-num') || '1'}`;
+            inspectorBadge.textContent = `PUNCT ${ch}`;
+          } else if (type === 'number') {
+            const desc = el.getAttribute('data-desc') || 'Number tally';
+            inspectorStatusText.textContent = `Number "${ch}" — ${desc}`;
+            inspectorBadge.textContent = `NUM ${ch}`;
+          } else if (type === 'sentence-punct') {
+            const label = el.getAttribute('data-label') || 'Sentence mark';
+            inspectorStatusText.textContent = `${label} ("${ch}") — new row at Top-Left word anchor`;
+            inspectorBadge.textContent = `ROW ${ch}`;
+          }
+        };
+        el.addEventListener('mouseenter', inspect);
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          inspect();
+          const charIdx = parseInt(el.getAttribute('data-char-index'), 10);
+          if (!Number.isNaN(charIdx) && state.charStyles[charIdx]) {
+            state.selectedIndices.clear();
+            state.selectedIndices.add(charIdx);
+            state.lastClickedIndex = charIdx;
+            renderElimayneseSourceBox();
+            syncFormattingUI();
+          }
+        });
+      });
+    }
+
+    // Lays out text typed on the output with the same 2x2 clock rules as the main script
+    // (words stack down a column, Enter starts a new column, punctuation attaches/rows, etc.).
+    function buildLabelClockScript(label, isActive) {
+      const NS = 'http://www.w3.org/2000/svg';
+      const cell = Math.max(10, Math.min(100, parseInt(label.fontSize, 10) || 28));
+      const color = label.color || '#1c1917';
+      const text = label.text || '';
+      const chars = Array.from(text);
+      const wordGapY = Math.max(4, Math.round(cell * (32 / 48)));
+      const colGapX = Math.max(8, Math.round(cell * (56 / 48)));
+      const maxColH = cell * 10;
+      const topPad = 28; // engine's top padding for the first row of a column
+
+      const glyphs = [];
+      let children = [];
+      const { items } = parseElimayneseText(text);
+      if (items.some((it) => it.type !== 'columnBreak' && it.type !== 'spaceGap')) {
+        const holder = document.createElement('div');
+        holder.innerHTML = renderElimayneseScriptSVG(items, {
+          showGrid: false,
+          fontSize: cell,
+          compact: true,
+          maxColumnHeight: maxColH,
+        });
+        const src = holder.querySelector('svg');
+        if (src) {
+          src.querySelectorAll('g.glyph-interactive').forEach((g) => {
+            const m = (g.getAttribute('transform') || '').match(
+              /translate\(\s*([-\d.eE+]+)[,\s]+([-\d.eE+]+)\s*\)/
+            );
+            const r = g.querySelector('rect');
+            const ci = parseInt(g.getAttribute('data-char-index'), 10);
+            if (!m || !r || Number.isNaN(ci)) return;
+            glyphs.push({
+              el: g,
+              charIndex: ci,
+              x: parseFloat(m[1]),
+              y: parseFloat(m[2]),
+              size: parseFloat(r.getAttribute('width')) || cell,
+              wordNum: g.getAttribute('data-word-num'),
+            });
+          });
+          children = Array.from(src.childNodes);
+        }
+      }
+      glyphs.sort((a, b) => a.charIndex - b.charIndex);
+
+      const caretPos = Math.max(
+        0,
+        Math.min(chars.length, typeof label.caret === 'number' ? label.caret : chars.length)
+      );
+
+      function computeCaret() {
+        if (!glyphs.length) return { x: 8, y: 2, h: cell };
+        let prev = null;
+        let next = null;
+        glyphs.forEach((g) => {
+          if (g.charIndex < caretPos) prev = g;
+          else if (!next) next = g;
+        });
+        if (!prev) return { x: next.x - 5, y: next.y, h: next.size };
+        const between = chars.slice(prev.charIndex + 1, caretPos).join('');
+        if (!/\s/.test(between)) return { x: prev.x + prev.size + 4, y: prev.y, h: prev.size };
+        if (next) return { x: next.x - 5, y: next.y, h: next.size };
+
+        // Trailing whitespace at the end of the text: show where the next word/column starts.
+        const maxRight = Math.max(...glyphs.map((g) => g.x + g.size));
+        const newlines = (between.match(/\n/g) || []).length;
+        if (newlines > 0) {
+          return {
+            x: maxRight + colGapX + (newlines - 1) * (cell * 2 + colGapX),
+            y: topPad,
+            h: cell,
+          };
+        }
+        const spaces = between.length;
+        const word = prev.wordNum ? glyphs.filter((g) => g.wordNum === prev.wordNum) : [prev];
+        const bottom = Math.max(...word.map((g) => g.y + g.size));
+        const left = Math.min(...word.map((g) => g.x));
+        const gap =
+          wordGapY + (spaces > 1 ? Math.round((spaces - 1) * (cell * 0.75 + wordGapY)) : 0);
+        const nextY = bottom + gap;
+        if (nextY + cell > topPad + maxColH) return { x: maxRight + colGapX, y: topPad, h: cell };
+        return { x: left, y: nextY, h: cell };
+      }
+      const caret = isActive ? computeCaret() : null;
+
+      let minX = 0;
+      let minY = 0;
+      let maxX = cell * 2;
+      let maxY = cell;
+      if (glyphs.length) {
+        minX = Math.min(...glyphs.map((g) => g.x));
+        minY = Math.min(...glyphs.map((g) => g.y));
+        maxX = Math.max(...glyphs.map((g) => g.x + g.size));
+        maxY = Math.max(...glyphs.map((g) => g.y + g.size));
+      }
+      const vbX = glyphs.length ? minX - 10 : 0;
+      const vbY = glyphs.length ? minY - 6 : 0;
+      let right = glyphs.length ? maxX + 6 : 14;
+      let bottom = glyphs.length ? maxY + 6 : cell + 4;
+      if (caret) {
+        right = Math.max(right, caret.x + 10);
+        bottom = Math.max(bottom, caret.y + caret.h + 6);
+      }
+      const w = Math.max(6, Math.round(right - vbX));
+      const h = Math.max(6, Math.round(bottom - vbY));
+
+      const svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('viewBox', `${vbX} ${vbY} ${w} ${h}`);
+      svg.setAttribute('width', String(w));
+      svg.setAttribute('height', String(h));
+      svg.setAttribute('class', 'out-clock-svg select-none');
+      svg.setAttribute('xmlns', NS);
+      svg.style.display = 'block';
+      svg.style.overflow = 'visible';
+      svg.style.color = color;
+      children.forEach((n) => svg.appendChild(n));
+
+      glyphs.forEach((g) => {
+        const bold = g.el.classList.contains('script-bold');
+        g.el.setAttribute('class', 'out-char' + (bold ? ' script-bold' : ''));
+        g.el.setAttribute('data-char-idx', String(g.charIndex));
+        g.el.removeAttribute('data-inspect-type');
+      });
+
+      if (caret) {
+        const cg = document.createElementNS(NS, 'g');
+        cg.setAttribute('class', 'label-caret');
+        cg.setAttribute('pointer-events', 'none');
+        const hl = document.createElementNS(NS, 'rect');
+        hl.setAttribute('x', String(caret.x - 4));
+        hl.setAttribute('y', String(caret.y - 2));
+        hl.setAttribute('width', '11');
+        hl.setAttribute('height', String(caret.h + 4));
+        hl.setAttribute('rx', '5');
+        hl.setAttribute('fill', color);
+        hl.setAttribute('opacity', '0.18');
+        const ln = document.createElementNS(NS, 'line');
+        ln.setAttribute('x1', String(caret.x));
+        ln.setAttribute('y1', String(caret.y));
+        ln.setAttribute('x2', String(caret.x));
+        ln.setAttribute('y2', String(caret.y + caret.h));
+        ln.setAttribute('stroke', color);
+        ln.setAttribute('stroke-width', '3');
+        ln.setAttribute('stroke-linecap', 'round');
+        ln.setAttribute('class', 'script-live-caret');
+        cg.appendChild(hl);
+        cg.appendChild(ln);
+        svg.appendChild(cg);
+      }
+
+      return { svg, vbX, vbY, width: w, height: h, hasGlyphs: glyphs.length > 0 };
+    }
+
+    function renderOutputOverlay() {
+      scriptViewport.querySelectorAll('.output-edit-overlay').forEach((node) => node.remove());
+
+      const svgEl = scriptViewport.querySelector('svg');
+      const totalWidth = Math.max(
+        scriptViewport.clientWidth,
+        svgEl ? parseFloat(svgEl.getAttribute('width')) || 0 : 0
+      );
+      const totalHeight = Math.max(
+        scriptViewport.clientHeight,
+        svgEl ? parseFloat(svgEl.getAttribute('height')) || 0 : 0
+      );
+
+      const overlay = document.createElement('div');
+      overlay.className = 'output-edit-overlay pointer-events-none absolute top-0 left-0 z-10';
+      overlay.style.width = `${totalWidth}px`;
+      overlay.style.height = `${totalHeight}px`;
+
+      if (state.outputStrokes.length > 0) {
+        const ns = 'http://www.w3.org/2000/svg';
+        const strokeSvg = document.createElementNS(ns, 'svg');
+        strokeSvg.setAttribute('width', String(totalWidth));
+        strokeSvg.setAttribute('height', String(totalHeight));
+        strokeSvg.setAttribute('viewBox', `0 0 ${totalWidth} ${totalHeight}`);
+        strokeSvg.className = 'block w-full h-full pointer-events-none';
+
+        state.outputStrokes.forEach((stroke) => {
+          if (!stroke.points || stroke.points.length === 0) return;
+          const path = document.createElementNS(ns, 'path');
+          const d = stroke.points
+            .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`)
+            .join(' ');
+          path.setAttribute('d', d);
+          path.setAttribute('fill', 'none');
+          path.setAttribute('stroke', stroke.color || '#a16207');
+          path.setAttribute('stroke-width', String(stroke.width || 3));
+          path.setAttribute('stroke-linecap', 'round');
+          path.setAttribute('stroke-linejoin', 'round');
+          strokeSvg.appendChild(path);
+        });
+
+        overlay.appendChild(strokeSvg);
+      }
+
+      state.outputLabels.forEach((label, idx) => {
+        const box = document.createElement('div');
+        box.className = 'out-label-box absolute flex flex-col items-start gap-1 pointer-events-none';
+        box.dataset.labelIdx = String(idx);
+        box.style.left = `${label.x}px`;
+        box.style.top = `${label.y}px`;
+        box.style.color = label.color || '#1c1917';
+
+        const isActive =
+          state.outputMode === 'type' && idx === state.activeOutputLabelIndex;
+        if (isActive) {
+          box.style.outline = '1px dashed rgba(180, 83, 9, 0.4)';
+          box.style.outlineOffset = '4px';
+          box.style.borderRadius = '4px';
+        }
+
+        const chars = Array.from(label.text || '');
+        const caretPos =
+          typeof label.caret === 'number'
+            ? Math.max(0, Math.min(chars.length, label.caret))
+            : chars.length;
+        label.caret = caretPos;
+
+        const makeCaret = () => {
+          const caret = document.createElement('span');
+          caret.className = 'output-text-caret';
+          caret.style.background = label.color || '#a16207';
+          return caret;
+        };
+
+        if (label.mode === 'latin' || label.mode === 'both') {
+          const textRow = document.createElement('div');
+          textRow.className = 'inline-flex items-center text-lg font-semibold leading-snug whitespace-pre';
+          chars.forEach((ch, ci) => {
+            if (isActive && label.mode === 'latin' && ci === caretPos) textRow.appendChild(makeCaret());
+            if (ch === '\n') return;
+            const sp = document.createElement('span');
+            sp.className = 'out-char';
+            sp.dataset.charIdx = String(ci);
+            sp.style.whiteSpace = 'pre';
+            sp.textContent = ch;
+            textRow.appendChild(sp);
+          });
+          if (isActive && label.mode === 'latin' && caretPos >= chars.length) {
+            textRow.appendChild(makeCaret());
+          }
+          box.appendChild(textRow);
+        }
+
+        if (label.mode === 'elimaynese' || label.mode === 'both') {
+          box.appendChild(buildLabelClockScript(label, isActive).svg);
+        }
+
+        overlay.appendChild(box);
+      });
+
+      scriptViewport.appendChild(overlay);
+    }
+
+    // Measures the caret on screen and nudges the viewport until the whole
+    // caret (and the spot being typed into) is visible, with some breathing room.
+    function ensureOutputCaretFullyVisible(caretEl) {
+      if (!scriptViewport || !caretEl) return;
+      const pad = 28;
+      for (let i = 0; i < 2; i++) {
+        const vp = scriptViewport.getBoundingClientRect();
+        const c = caretEl.getBoundingClientRect();
+        if (!c.width && !c.height) return;
+        const padY = Math.min(pad, vp.height * 0.2);
+        const padX = Math.min(pad, vp.width * 0.2);
+
+        if (c.top < vp.top + padY) {
+          scriptViewport.scrollTop -= vp.top + padY - c.top;
+        } else if (c.bottom > vp.bottom - padY) {
+          scriptViewport.scrollTop += c.bottom - (vp.bottom - padY);
+        }
+
+        if (c.left < vp.left + padX) {
+          scriptViewport.scrollLeft -= vp.left + padX - c.left;
+        } else if (c.right > vp.right - padX) {
+          scriptViewport.scrollLeft += c.right - (vp.right - padX);
+        }
+      }
+    }
+
+    function scrollOutputToActiveTyping() {
+      if (!scriptViewport) return;
+      const viewportHeight = scriptViewport.clientHeight || 380;
+      const viewportWidth = scriptViewport.clientWidth || 600;
+      const svgEl = scriptViewport.querySelector('svg');
+      if (!svgEl) {
+        scriptViewport.scrollTop = 0;
+        scriptViewport.scrollLeft = 0;
+        return;
+      }
+
+      const maxScrollTop = Math.max(0, scriptViewport.scrollHeight - viewportHeight);
+      const maxScrollLeft = Math.max(0, scriptViewport.scrollWidth - viewportWidth);
+      const viewBox = (svgEl.getAttribute('viewBox') || '').split(/\s+/).map(Number);
+      const viewBoxWidth = viewBox.length === 4 && viewBox[2] > 0 ? viewBox[2] : 0;
+      const viewBoxHeight = viewBox.length === 4 && viewBox[3] > 0 ? viewBox[3] : 0;
+      const domScaleX = viewBoxWidth > 0 ? scriptViewport.scrollWidth / viewBoxWidth : 1;
+      const domScaleY = viewBoxHeight > 0 ? scriptViewport.scrollHeight / viewBoxHeight : 1;
+
+      const activeCaretEl = svgEl.querySelector('#activeOutputCaret');
+      if (activeCaretEl && viewBoxHeight > 0) {
+        const cx = parseFloat(activeCaretEl.getAttribute('data-caret-x'));
+        const cy = parseFloat(activeCaretEl.getAttribute('data-caret-y'));
+        const ch = parseFloat(activeCaretEl.getAttribute('data-caret-h')) || state.fontSize;
+
+        if (!Number.isNaN(cy)) {
+          const totalPages = Math.max(1, parseInt(svgEl.getAttribute('data-total-pages') || '1', 10));
+          const pageSlotHeight =
+            parseFloat(svgEl.getAttribute('data-page-slot-height')) ||
+            viewBoxHeight / totalPages;
+          const activePageIdx = Math.max(
+            0,
+            Math.min(totalPages - 1, Math.floor((cy + ch / 2) / pageSlotHeight))
+          );
+
+          const pageTopInScroll = activePageIdx * pageSlotHeight * domScaleY;
+          const pageBottomInScroll = Math.min(
+            scriptViewport.scrollHeight,
+            (activePageIdx + 1) * pageSlotHeight * domScaleY
+          );
+          const minPageScrollTop = Math.max(0, Math.min(maxScrollTop, pageTopInScroll));
+          const maxPageScrollTop = Math.max(
+            minPageScrollTop,
+            Math.min(maxScrollTop, pageBottomInScroll - viewportHeight)
+          );
+
+          const textBeforeCaret = state.text.slice(
+            0,
+            state.inputMode === 'latin'
+              ? Math.min(latinInput.selectionStart ?? state.text.length, state.text.length)
+              : state.text.length
+          );
+          // Only treat it as a fresh column when the caret sits right after a newline;
+          // otherwise keep following the caret down the page.
+          const startedNewColumn = /\n$/.test(textBeforeCaret);
+
+          const pageTopOffsetInScroll = (activePageIdx * pageSlotHeight + 28) * domScaleY;
+          const caretCenterInScroll = (cy + ch / 2) * domScaleY;
+
+          // Start at the top of the current page when entering a new page or starting a new column,
+          // and otherwise follow the active cursor bar smoothly down that page.
+          const nextScrollTop = startedNewColumn
+            ? pageTopOffsetInScroll
+            : caretCenterInScroll - viewportHeight * 0.85;
+
+          // Keep the caret comfortably inside the visible area at all times.
+          const caretTopInScroll = cy * domScaleY;
+          const caretBottomInScroll = (cy + ch) * domScaleY;
+          const marginTop = viewportHeight * 0.55;
+          const marginBottom = viewportHeight * 0.08; // caret may sit in the 55%-92% band
+          const curTop = scriptViewport.scrollTop;
+          let targetTop = Math.max(
+            minPageScrollTop,
+            Math.min(maxPageScrollTop, nextScrollTop)
+          );
+          if (
+            !startedNewColumn &&
+            caretTopInScroll - marginTop >= curTop &&
+            caretBottomInScroll + marginBottom <= curTop + viewportHeight
+          ) {
+            targetTop = curTop; // already comfortably visible, don't jitter
+          }
+          scriptViewport.scrollTop = targetTop;
+        }
+
+        if (!Number.isNaN(cx) && maxScrollLeft > 0) {
+          const caretXInScroll = cx * domScaleX;
+          const nextScrollLeft = caretXInScroll - viewportWidth * 0.5;
+          scriptViewport.scrollLeft = Math.max(0, Math.min(maxScrollLeft, nextScrollLeft));
+        }
+
+        ensureOutputCaretFullyVisible(activeCaretEl);
+
+        if (!Number.isNaN(cy)) {
+          return;
+        }
+      }
+
+      const glyphElements = Array.from(scriptViewport.querySelectorAll('.glyph-interactive'));
+
+      const caretPos =
+        state.inputMode === 'latin'
+          ? Math.min(latinInput.selectionStart ?? state.text.length, state.text.length)
+          : state.text.length;
+
+      let targetGlyph = null;
+      for (const el of glyphElements) {
+        const idx = parseInt(el.getAttribute('data-char-index'), 10);
+        if (!Number.isNaN(idx) && idx < caretPos) {
+          targetGlyph = el;
+        }
+      }
+
+      if (targetGlyph) {
+        let glyphCenterInSvg = null;
+        const transformAttr = targetGlyph.getAttribute('transform') || '';
+        const translateMatch = transformAttr.match(/translate\(\s*([-\d.]+)[,\s]+([-\d.]+)\s*\)/);
+        const hitRect = targetGlyph.querySelector('rect');
+        const glyphSize = hitRect ? parseFloat(hitRect.getAttribute('height')) || state.fontSize : state.fontSize;
+
+        if (translateMatch && viewBoxHeight > 0) {
+          const gy = parseFloat(translateMatch[2]);
+          if (!Number.isNaN(gy)) {
+            glyphCenterInSvg = gy + glyphSize / 2;
+          }
+        }
+
+        if (glyphCenterInSvg === null) {
+          const svgRect = svgEl.getBoundingClientRect();
+          const glyphRect = targetGlyph.getBoundingClientRect();
+          const effectiveVbH = viewBoxHeight > 0 ? viewBoxHeight : svgRect.height;
+          if (svgRect.height > 0 && glyphRect.height > 0 && effectiveVbH > 0) {
+            const scaleY = effectiveVbH / svgRect.height;
+            glyphCenterInSvg = ((glyphRect.top + glyphRect.bottom) / 2 - svgRect.top) * scaleY;
+          }
+        }
+
+        if (glyphCenterInSvg !== null) {
+          const totalPages = Math.max(1, parseInt(svgEl.getAttribute('data-total-pages') || '1', 10));
+          const pageSlotHeight =
+            parseFloat(svgEl.getAttribute('data-page-slot-height')) ||
+            (viewBoxHeight > 0 ? viewBoxHeight / totalPages : 0);
+
+          const textBeforeCaret = state.text.slice(0, caretPos);
+          const trailingNewlines = (textBeforeCaret.match(/\n+$/) || [''])[0].length;
+          const trailingSpaces = (textBeforeCaret.match(/ +$/) || [''])[0].length;
+          const extraSpaceOffset = trailingSpaces > 1 ? (trailingSpaces - 1) * state.fontSize : 0;
+
+          let trackedYInSvg = glyphCenterInSvg + extraSpaceOffset;
+          if (trailingNewlines > 0 && pageSlotHeight > 0) {
+            const currentPageIdx = Math.floor(glyphCenterInSvg / pageSlotHeight);
+            const nextPageIdx = Math.min(totalPages - 1, currentPageIdx + trailingNewlines);
+            if (nextPageIdx > currentPageIdx) {
+              trackedYInSvg = nextPageIdx * pageSlotHeight + 48;
+            }
+          }
+
+          const trackedCenterInScroll = trackedYInSvg * domScaleY;
+          const desiredScrollTop = trackedCenterInScroll - viewportHeight / 2;
+          scriptViewport.scrollTop = Math.max(0, Math.min(maxScrollTop, desiredScrollTop));
+          return;
+        }
+      }
+
+      scriptViewport.scrollTop = Math.min(maxScrollTop, scriptViewport.scrollHeight);
+    }
+
+    function syncOutputViewportHeightToKeyboard() {
+      if (!scriptViewport) return;
+      scriptViewport.style.height = '380px';
+      scriptViewport.style.maxHeight = '55vh';
+      if (outputLatinView) {
+        outputLatinView.style.height = '380px';
+        outputLatinView.style.maxHeight = '55vh';
+      }
+    }
+
+    function renderOutputLatinText() {
+      if (!outputLatinView) return;
+      const chars = Array.from(state.text);
+      const typedOnPlane = state.outputLabels
+        .map((lbl) => (lbl && lbl.text ? lbl.text.trim() : ''))
+        .filter(Boolean);
+
+      if (chars.length === 0 && typedOnPlane.length === 0) {
+        outputLatinView.innerHTML = `<p class="text-sm text-stone-400">No text to convert yet. Type in Elimaynese or on the output plane first.</p>`;
+        return;
+      }
+
+      const styledHtml = chars
+        .map((ch, idx) => {
+          const st = state.charStyles[idx] || { bold: false, italic: false };
+          const cls = [st.bold ? 'font-bold' : '', st.italic ? 'italic' : ''].filter(Boolean).join(' ');
+          const safe = escapeHtml(ch);
+          return cls ? `<span class="${cls}">${safe}</span>` : safe;
+        })
+        .join('');
+
+      const planeHtml =
+        typedOnPlane.length > 0
+          ? `<div class="mt-4 pt-3 border-t border-borderWarm/70 text-stone-700">${escapeHtml(typedOnPlane.join('  ·  '))}</div>`
+          : '';
+
+      outputLatinView.innerHTML = `${styledHtml}${planeHtml}`;
+    }
+
+    function applyOutputLanguageMode() {
+      const asLatin = Boolean(state.outputAsLatin);
+      if (toggleOutputLatinBtn) {
+        toggleOutputLatinBtn.setAttribute('aria-pressed', String(asLatin));
+        toggleOutputLatinBtn.textContent = asLatin ? 'To Elimaynese' : 'To Latin / English';
+        toggleOutputLatinBtn.className = asLatin
+          ? 'px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-ink bg-ink text-paper transition cursor-pointer'
+          : 'px-2.5 py-1.5 rounded-lg text-xs font-medium border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 transition cursor-pointer';
+      }
+      if (scriptViewport) {
+        scriptViewport.classList.toggle('hidden', asLatin);
+      }
+      if (outputLatinView) {
+        outputLatinView.classList.toggle('hidden', !asLatin);
+        if (asLatin) {
+          renderOutputLatinText();
+          outputLatinView.scrollTop = outputLatinView.scrollHeight;
+        }
+      }
+    }
+
+    if (toggleOutputLatinBtn) {
+      toggleOutputLatinBtn.addEventListener('click', () => {
+        state.outputAsLatin = !state.outputAsLatin;
+        applyOutputLanguageMode();
+        showToast(state.outputAsLatin ? 'Output converted to Latin / English' : 'Output converted to Elimaynese');
+      });
+    }
+
+    function getTargetStyleIndices() {
+      if (state.inputMode === 'latin') {
+        const start = latinInput.selectionStart ?? 0;
+        const end = latinInput.selectionEnd ?? 0;
+        if (end > start) {
+          const list = [];
+          for (let i = start; i < end; i++) list.push(i);
+          return list;
+        }
+      }
+      if (state.selectedIndices.size > 0) {
+        return Array.from(state.selectedIndices);
+      }
+      return [];
+    }
+
+    function syncFormattingUI() {
+      const targetIndices = getTargetStyleIndices();
+      const activeBold =
+        targetIndices.length > 0
+          ? targetIndices.every((i) => state.charStyles[i]?.bold)
+          : state.isBold;
+      const activeItalic =
+        targetIndices.length > 0
+          ? targetIndices.every((i) => state.charStyles[i]?.italic)
+          : state.isItalic;
+
+      if (toggleBoldBtn) {
+        toggleBoldBtn.setAttribute('aria-pressed', String(activeBold));
+        toggleBoldBtn.className = activeBold
+          ? 'w-7 h-7 rounded-md text-xs font-bold bg-ink text-paper shadow-2xs transition cursor-pointer flex items-center justify-center'
+          : 'w-7 h-7 rounded-md text-xs font-bold text-stone-700 hover:text-ink hover:bg-white/70 transition cursor-pointer flex items-center justify-center';
+      }
+      if (toggleItalicBtn) {
+        toggleItalicBtn.setAttribute('aria-pressed', String(activeItalic));
+        toggleItalicBtn.className = activeItalic
+          ? 'w-7 h-7 rounded-md text-xs italic font-serif font-semibold bg-ink text-paper shadow-2xs transition cursor-pointer flex items-center justify-center'
+          : 'w-7 h-7 rounded-md text-xs italic font-serif font-semibold text-stone-700 hover:text-ink hover:bg-white/70 transition cursor-pointer flex items-center justify-center';
+      }
+    }
+
+    function toggleBoldFormatting() {
+      const targetIndices = getTargetStyleIndices();
+      if (targetIndices.length > 0) {
+        const nextVal = !targetIndices.every((i) => state.charStyles[i]?.bold);
+        targetIndices.forEach((i) => {
+          if (!state.charStyles[i]) state.charStyles[i] = { bold: false, italic: false };
+          state.charStyles[i].bold = nextVal;
+        });
+        syncFormattingUI();
+        updateAll({ syncLatin: false });
+        showToast(
+          `${nextVal ? 'Bolded' : 'Unbolded'} ${targetIndices.length} selected ${targetIndices.length === 1 ? 'character' : 'characters'}`
+        );
+        return;
+      }
+      state.isBold = !state.isBold;
+      syncFormattingUI();
+      showToast(state.isBold ? 'Bold typing mode on' : 'Bold typing mode off');
+    }
+
+    function toggleItalicFormatting() {
+      const targetIndices = getTargetStyleIndices();
+      if (targetIndices.length > 0) {
+        const nextVal = !targetIndices.every((i) => state.charStyles[i]?.italic);
+        targetIndices.forEach((i) => {
+          if (!state.charStyles[i]) state.charStyles[i] = { bold: false, italic: false };
+          state.charStyles[i].italic = nextVal;
+        });
+        syncFormattingUI();
+        updateAll({ syncLatin: false });
+        showToast(
+          `${nextVal ? 'Italicized' : 'Unitalicized'} ${targetIndices.length} selected ${targetIndices.length === 1 ? 'character' : 'characters'}`
+        );
+        return;
+      }
+      state.isItalic = !state.isItalic;
+      syncFormattingUI();
+      showToast(state.isItalic ? 'Italic typing mode on' : 'Italic typing mode off');
+    }
+
+    if (toggleBoldBtn) {
+      toggleBoldBtn.addEventListener('click', toggleBoldFormatting);
+    }
+    if (toggleItalicBtn) {
+      toggleItalicBtn.addEventListener('click', toggleItalicFormatting);
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === 'b') {
+        e.preventDefault();
+        toggleBoldFormatting();
+      } else if (key === 'i') {
+        e.preventDefault();
+        toggleItalicFormatting();
+      }
+    });
+
+    function setOutputEditMode(mode) {
+      state.outputMode = mode;
+      const buttons = [
+        [outputSelectBtn, 'select'],
+        [outputDrawBtn, 'draw'],
+        [outputEraseBtn, 'erase'],
+        [outputTypeBtn, 'type'],
+      ];
+      buttons.forEach(([btn, name]) => {
+        if (!btn) return;
+        const active = mode === name;
+        btn.className = active
+          ? 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-borderWarm bg-ink text-white cursor-pointer'
+          : 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-borderWarm bg-parchment text-ink cursor-pointer';
+      });
+      if (scriptViewport) {
+        scriptViewport.style.cursor =
+          mode === 'draw' ? 'crosshair' : mode === 'erase' ? 'cell' : mode === 'type' ? 'text' : 'default';
+      }
+      if (outputEditHint) {
+        const hints = {
+          select: 'Select: inspect glyphs · Draw: drag to draw · Type on output: click anywhere on the plane, then type. Backspace deletes.',
+          draw: 'Draw mode: click and drag on the output canvas to sketch freehand.',
+          erase: 'Erase mode: click or drag across strokes or typed output labels to remove them.',
+          type: 'Type mode: click the output to start typing; click a letter to edit it. Elimaynese text follows the 2x2 clock layout (Enter = new column, Esc = done).',
+        };
+        outputEditHint.textContent = hints[mode] || hints.select;
+      }
+      if (mode !== 'type') {
+        state.activeOutputLabelIndex = -1;
+      }
+      renderOutputOverlay();
+    }
+
+    if (outputSelectBtn) outputSelectBtn.addEventListener('click', () => setOutputEditMode('select'));
+    if (outputDrawBtn) outputDrawBtn.addEventListener('click', () => setOutputEditMode('draw'));
+    if (outputEraseBtn) outputEraseBtn.addEventListener('click', () => setOutputEditMode('erase'));
+    if (outputTypeBtn) outputTypeBtn.addEventListener('click', () => setOutputEditMode('type'));
+
+    if (clearOutputEditsBtn) {
+      clearOutputEditsBtn.addEventListener('click', () => {
+        state.outputStrokes = [];
+        state.outputLabels = [];
+        state.activeOutputLabelIndex = -1;
+        renderOutputOverlay();
+        if (state.outputAsLatin) renderOutputLatinText();
+        showToast('Cleared output edits');
+      });
+    }
+
+    let isDrawingOnOutput = false;
+    let isErasingOnOutput = false;
+
+    function getViewportCoords(e) {
+      const rect = scriptViewport.getBoundingClientRect();
+      return {
+        x: e.clientX - rect.left + scriptViewport.scrollLeft,
+        y: e.clientY - rect.top + scriptViewport.scrollTop,
+      };
+    }
+
+    function eraseAtPoint(pt) {
+      const threshold = 18;
+      let changed = false;
+      const nextStrokes = state.outputStrokes.filter(
+        (stroke) =>
+          !stroke.points.some((p) => Math.hypot(p.x - pt.x, p.y - pt.y) <= threshold)
+      );
+      if (nextStrokes.length !== state.outputStrokes.length) {
+        state.outputStrokes = nextStrokes;
+        changed = true;
+      }
+      const nextLabels = state.outputLabels.filter((lbl, i) => {
+        const boxEl = scriptViewport.querySelector(`.out-label-box[data-label-idx="${i}"]`);
+        const bw = boxEl ? Math.max(boxEl.offsetWidth, 24) : 180;
+        const bh = boxEl ? Math.max(boxEl.offsetHeight, 24) : 44;
+        return !(pt.x >= lbl.x - 12 && pt.x <= lbl.x + bw + 12 && pt.y >= lbl.y - 12 && pt.y <= lbl.y + bh + 12);
+      });
+      if (nextLabels.length !== state.outputLabels.length) {
+        state.outputLabels = nextLabels;
+        state.activeOutputLabelIndex = -1;
+        changed = true;
+      }
+      if (changed) {
+        renderOutputOverlay();
+        if (state.outputAsLatin) renderOutputLatinText();
+      }
+    }
+
+    // Finds which typed section (and which letter in it) sits under a screen point.
+    function findOutputLabelHit(clientX, clientY) {
+      const boxes = Array.from(scriptViewport.querySelectorAll('.out-label-box')).reverse();
+      const pad = 8;
+      for (const box of boxes) {
+        const r = box.getBoundingClientRect();
+        if (
+          clientX < r.left - pad || clientX > r.right + pad ||
+          clientY < r.top - pad || clientY > r.bottom + pad
+        ) continue;
+        const labelIdx = parseInt(box.dataset.labelIdx, 10);
+        const label = state.outputLabels[labelIdx];
+        if (!label) continue;
+        const charEls = Array.from(box.querySelectorAll('.out-char'));
+        if (!charEls.length) return { labelIdx, caret: 0 };
+        let best = null;
+        let bestDist = Infinity;
+        charEls.forEach((el) => {
+          const cr = el.getBoundingClientRect();
+          const dx = clientX < cr.left ? cr.left - clientX : clientX > cr.right ? clientX - cr.right : 0;
+          const dy = clientY < cr.top ? cr.top - clientY : clientY > cr.bottom ? clientY - cr.bottom : 0;
+          const dist = Math.hypot(dx, dy * 2);
+          if (dist < bestDist) {
+            bestDist = dist;
+            best = { el, cr };
+          }
+        });
+        const charIdx = parseInt(best.el.dataset.charIdx, 10);
+        const afterHalf = clientX > (best.cr.left + best.cr.right) / 2;
+        return { labelIdx, caret: charIdx + (afterHalf ? 1 : 0) };
+      }
+      return null;
+    }
+
+    // Removes sections that were started but never typed into (keeps `keep`).
+    function dropEmptyOutputLabels(keep) {
+      state.outputLabels = state.outputLabels.filter((l) => l === keep || (l.text && l.text.length > 0));
+    }
+
+    // The color picker sets both the pen color and the color of text typed on the output.
+    let outputColorTouched = false;
+    if (outputPenColor) {
+      outputPenColor.addEventListener('input', () => {
+        outputColorTouched = true;
+        const activeLabel = state.outputLabels[state.activeOutputLabelIndex];
+        if (state.outputMode === 'type' && activeLabel) {
+          activeLabel.color = outputPenColor.value;
+          renderOutputOverlay();
+        }
+      });
+      outputPenColor.addEventListener('change', () => {
+        // Return focus to the output so typing can continue right away.
+        if (state.outputMode === 'type' && state.activeOutputLabelIndex >= 0) {
+          scriptViewport.focus();
+        }
+      });
+    }
+
+    scriptViewport.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      const pt = getViewportCoords(e);
+      if (state.outputMode === 'draw') {
+        isDrawingOnOutput = true;
+        scriptViewport.setPointerCapture(e.pointerId);
+        state.outputStrokes.push({
+          color: outputPenColor ? outputPenColor.value : '#a16207',
+          width: 3,
+          points: [pt],
+        });
+        renderOutputOverlay();
+      } else if (state.outputMode === 'erase') {
+        isErasingOnOutput = true;
+        scriptViewport.setPointerCapture(e.pointerId);
+        eraseAtPoint(pt);
+      } else if (state.outputMode === 'type') {
+        // Clicking an existing section of text edits it, with the caret at the clicked letter.
+        const hit = findOutputLabelHit(e.clientX, e.clientY);
+        if (hit) {
+          const hitLabel = state.outputLabels[hit.labelIdx];
+          hitLabel.caret = hit.caret;
+          dropEmptyOutputLabels(hitLabel);
+          state.activeOutputLabelIndex = state.outputLabels.indexOf(hitLabel);
+          e.preventDefault();
+          scriptViewport.focus();
+          renderOutputOverlay();
+          return;
+        }
+        dropEmptyOutputLabels(null);
+        state.outputLabels.push({
+          x: pt.x,
+          y: pt.y,
+          text: '',
+          caret: 0,
+          fontSize: Math.max(16, Math.min(72, Math.round((parseInt(state.fontSize, 10) || 48) * 0.6))),
+          mode: outputTextMode ? outputTextMode.value : 'elimaynese',
+          color: outputColorTouched && outputPenColor ? outputPenColor.value : '#1c1917',
+        });
+        state.activeOutputLabelIndex = state.outputLabels.length - 1;
+        scriptViewport.focus();
+        renderOutputOverlay();
+      }
+    });
+
+    scriptViewport.addEventListener('pointermove', (e) => {
+      if (isDrawingOnOutput && state.outputStrokes.length > 0) {
+        const pt = getViewportCoords(e);
+        state.outputStrokes[state.outputStrokes.length - 1].points.push(pt);
+        renderOutputOverlay();
+      } else if (isErasingOnOutput) {
+        eraseAtPoint(getViewportCoords(e));
+      }
+    });
+
+    function endOutputPointerAction(e) {
+      if (isDrawingOnOutput || isErasingOnOutput) {
+        isDrawingOnOutput = false;
+        isErasingOnOutput = false;
+        if (scriptViewport.hasPointerCapture && scriptViewport.hasPointerCapture(e.pointerId)) {
+          scriptViewport.releasePointerCapture(e.pointerId);
+        }
+      }
+    }
+
+    scriptViewport.addEventListener('pointerup', endOutputPointerAction);
+    scriptViewport.addEventListener('pointercancel', endOutputPointerAction);
+
+    scriptViewport.addEventListener('keydown', (e) => {
+      if (state.outputMode !== 'type' || state.activeOutputLabelIndex < 0) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const activeLabel = state.outputLabels[state.activeOutputLabelIndex];
+      if (!activeLabel) return;
+
+      const chars = Array.from(activeLabel.text || '');
+      let caret = typeof activeLabel.caret === 'number'
+        ? Math.max(0, Math.min(chars.length, activeLabel.caret))
+        : chars.length;
+      const commit = () => {
+        activeLabel.text = chars.join('');
+        activeLabel.caret = caret;
+        renderOutputOverlay();
+        if (state.outputAsLatin) renderOutputLatinText();
+        const caretEl = scriptViewport.querySelector('.output-text-caret, .label-caret');
+        if (caretEl && typeof caretEl.scrollIntoView === 'function') {
+          caretEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+      };
+
+      if (e.key === 'Backspace') {
+        e.preventDefault();
+        if (chars.length === 0) {
+          state.outputLabels.splice(state.activeOutputLabelIndex, 1);
+          state.activeOutputLabelIndex = -1;
+          renderOutputOverlay();
+          return;
+        }
+        if (caret > 0) {
+          chars.splice(caret - 1, 1);
+          caret -= 1;
+          if (chars.length === 0) {
+            activeLabel.text = '';
+            activeLabel.caret = 0;
+            renderOutputOverlay();
+            return;
+          }
+        }
+        commit();
+      } else if (e.key === 'Delete') {
+        e.preventDefault();
+        if (caret < chars.length) {
+          chars.splice(caret, 1);
+          commit();
+        }
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        caret = Math.max(0, caret - 1);
+        commit();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        caret = Math.min(chars.length, caret + 1);
+        commit();
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        caret = 0;
+        commit();
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        caret = chars.length;
+        commit();
+      } else if (e.key === 'Escape' || (e.key === 'Enter' && activeLabel.mode === 'latin')) {
+        e.preventDefault();
+        state.activeOutputLabelIndex = -1;
+        renderOutputOverlay();
+      } else if (e.key === 'Enter') {
+        // Same rule as the main script: Enter starts a new column.
+        e.preventDefault();
+        chars.splice(caret, 0, '\n');
+        caret += 1;
+        commit();
+      } else if (e.key.length === 1) {
+        e.preventDefault();
+        chars.splice(caret, 0, e.key);
+        caret += 1;
+        commit();
+      }
+    });
+
+    function updateAll({ syncLatin = false } = {}) {
+      if (syncLatin && latinInput.value !== state.text) {
+        latinInput.value = state.text;
+      }
+
+      renderElimayneseSourceBox();
+
+      const { items, unsupportedFound } = parseElimayneseText(state.text, state.charStyles);
+      const wordCount = state.text.trim() ? state.text.trim().split(/\s+/).length : 0;
+      const visibleItemCount = items.filter(
+        (item) => item.type !== 'columnBreak' && item.type !== 'spaceGap'
+      ).length;
+      charCountBadge.textContent = `${wordCount} ${wordCount === 1 ? 'word' : 'words'}`;
+      wordCountBadge.textContent = `${visibleItemCount} ${visibleItemCount === 1 ? 'item' : 'items'}`;
+      unsupportedNotice.classList.toggle('hidden', !unsupportedFound);
+
+      const activeCaretPos =
+        state.inputMode === 'latin'
+          ? Math.min(latinInput.selectionStart ?? state.text.length, state.text.length)
+          : state.text.length;
+
+      scriptViewport.innerHTML = renderElimayneseScriptSVG(items, {
+        showGrid: state.showGrid,
+        fontSize: state.fontSize,
+        caretPos: activeCaretPos,
+        rawText: state.text,
+      });
+
+      syncOutputViewportHeightToKeyboard();
+      bindGlyphInspectorEvents();
+      renderOutputOverlay();
+      applyOutputLanguageMode();
+
+      const enforcePageFollow = () => {
+        syncOutputViewportHeightToKeyboard();
+        if (!state.outputAsLatin) {
+          scrollOutputToActiveTyping();
+          renderOutputOverlay();
+        } else if (outputLatinView) {
+          outputLatinView.scrollTop = outputLatinView.scrollHeight;
+        }
+      };
+
+      enforcePageFollow();
+      requestAnimationFrame(() => {
+        enforcePageFollow();
+        requestAnimationFrame(enforcePageFollow);
+      });
+    }
+
+    function buildKeyboard() {
+      letterKeysGrid.innerHTML = ALPHABET.map((ch) => {
+        const hintClass = state.showKeyLatin ? '' : 'hidden';
+        return `
+          <button
+            type="button"
+            data-key-char="${ch}"
+            class="key-latin-hint-parent flex flex-col items-center justify-center py-2 px-1 rounded-xl border border-borderWarm bg-paper/70 hover:bg-amber-50 hover:border-amber-300 active:scale-[0.97] transition cursor-pointer"
+            title="Insert '${ch}'"
+          >
+            ${createGlyphCardSvg(ch, 'w-6 h-6')}
+            <span class="key-latin-hint ${hintClass} text-[10px] font-semibold text-stone-500 mt-0.5 leading-none">${ch}</span>
+          </button>
+        `;
+      }).join('');
+
+      numberKeysGrid.innerHTML = NUMBERS.map((num) => {
+        const hintClass = state.showKeyLatin ? '' : 'hidden';
+        return `
+          <button
+            type="button"
+            data-key-char="${num}"
+            class="flex flex-col items-center justify-center py-2 px-1 rounded-xl border border-borderWarm bg-paper/70 hover:bg-amber-50 hover:border-amber-300 active:scale-[0.97] transition cursor-pointer"
+            title="Insert '${num}'"
+          >
+            ${createGlyphCardSvg(num, 'w-6 h-6')}
+            <span class="key-latin-hint ${hintClass} text-[10px] font-semibold text-stone-500 mt-0.5 leading-none">${num}</span>
+          </button>
+        `;
+      }).join('');
+
+      punctKeysRow.innerHTML = PUNCTUATION.map((p) => {
+        const def = GLYPH_DEFINITIONS[p];
+        const hintClass = state.showKeyLatin ? '' : 'hidden';
+        return `
+          <button
+            type="button"
+            data-key-char="${p}"
+            class="flex items-center gap-1.5 py-1.5 px-2.5 rounded-xl border border-borderWarm bg-paper/70 hover:bg-amber-50 hover:border-amber-300 active:scale-[0.97] transition cursor-pointer"
+            title="${escapeHtml(def.label)} ('${escapeHtml(p)}')"
+          >
+            ${createGlyphCardSvg(p, 'w-5 h-5')}
+            <span class="key-latin-hint ${hintClass} text-xs font-bold text-stone-600 leading-none">${escapeHtml(p)}</span>
+          </button>
+        `;
+      }).join('');
+
+      keyboardPanel.querySelectorAll('[data-key-char]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ch = btn.getAttribute('data-key-char');
+          if (ch) {
+            insertAtCursor(ch);
+          }
+        });
+      });
+    }
+
+    function buildReferenceModal() {
+      referenceAlphabetGrid.innerHTML = ALPHABET.map((ch) => {
+        const def = GLYPH_DEFINITIONS[ch];
+        return `
+          <button
+            type="button"
+            data-ref-char="${ch}"
+            class="flex flex-col items-center text-center p-3 rounded-xl border border-borderWarm bg-paper/60 hover:bg-amber-50 hover:border-amber-300 transition cursor-pointer"
+          >
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-800 mb-1">${ch}</span>
+            ${createGlyphCardSvg(ch, 'w-11 h-11 my-1')}
+            <span class="text-[11px] text-stone-500 leading-snug mt-1">${def.desc}</span>
+          </button>
+        `;
+      }).join('');
+
+      referenceNumbersGrid.innerHTML = NUMBERS.map((num) => {
+        const def = GLYPH_DEFINITIONS[num];
+        return `
+          <button
+            type="button"
+            data-ref-char="${num}"
+            class="flex flex-col items-center text-center p-3 rounded-xl border border-borderWarm bg-paper/60 hover:bg-amber-50 hover:border-amber-300 transition cursor-pointer"
+          >
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-800 mb-1">${num}</span>
+            ${createGlyphCardSvg(num, 'w-11 h-11 my-1')}
+            <span class="text-[11px] text-stone-500 leading-snug mt-1">${def.desc}</span>
+          </button>
+        `;
+      }).join('');
+
+      referencePunctGrid.innerHTML = PUNCTUATION.map((p) => {
+        const def = GLYPH_DEFINITIONS[p];
+        const modeLabel = def.placement === 'new-row' ? 'New row at word col' : 'Attached to word';
+        return `
+          <button
+            type="button"
+            data-ref-char="${p}"
+            class="flex items-center gap-3 text-left p-3 rounded-xl border border-borderWarm bg-paper/60 hover:bg-amber-50 hover:border-amber-300 transition cursor-pointer"
+          >
+            <div class="w-12 h-12 rounded-xl bg-white border border-borderWarm flex items-center justify-center shrink-0">
+              ${createGlyphCardSvg(p, 'w-9 h-9')}
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-sm font-bold text-ink">${def.label}</span>
+                <span class="px-1.5 py-0.5 text-[11px] font-bold rounded bg-amber-100 text-amber-900">${p}</span>
+              </div>
+              <p class="text-[11px] font-medium text-amber-800 mt-0.5">${modeLabel}</p>
+              <p class="text-[11px] text-stone-500 truncate mt-0.5">${def.desc}</p>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      referenceModal.querySelectorAll('[data-ref-char]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ch = btn.getAttribute('data-ref-char');
+          insertAtCursor(ch);
+          closeReferenceModal();
+          showToast(`Inserted "${ch}"`);
+        });
+      });
+    }
+
+    function openReferenceModal() {
+      referenceModal.classList.remove('hidden');
+      referenceModal.classList.add('flex');
+    }
+
+    function closeReferenceModal() {
+      referenceModal.classList.add('hidden');
+      referenceModal.classList.remove('flex');
+    }
+
+    toggleGridBtn.addEventListener('click', () => {
+      state.showGrid = !state.showGrid;
+      toggleGridBtn.setAttribute('aria-pressed', String(state.showGrid));
+      toggleGridBtn.classList.toggle('bg-amber-100', state.showGrid);
+      toggleGridBtn.classList.toggle('border-amber-400', state.showGrid);
+      updateAll({ syncLatin: false });
+      showToast(state.showGrid ? '2x2 Grid Guide enabled' : '2x2 Grid Guide hidden');
+    });
+
+    toggleKeyboardBtn.addEventListener('click', () => {
+      state.showKeyboard = !state.showKeyboard;
+      toggleKeyboardBtn.setAttribute('aria-pressed', String(state.showKeyboard));
+      keyboardPanel.classList.toggle('hidden', !state.showKeyboard);
+      syncOutputViewportHeightToKeyboard();
+    });
+
+    showKeyLatinToggle.addEventListener('change', (e) => {
+      state.showKeyLatin = e.target.checked;
+      keyboardPanel.querySelectorAll('.key-latin-hint').forEach((hint) => {
+        hint.classList.toggle('hidden', !state.showKeyLatin);
+      });
+      renderElimayneseSourceBox();
+    });
+
+    fontSizeInput.addEventListener('input', (e) => {
+      const parsed = parseInt(e.target.value, 10);
+      if (!Number.isNaN(parsed)) {
+        state.fontSize = Math.max(1, Math.min(100, parsed));
+        updateAll({ syncLatin: false });
+      }
+    });
+
+    fontSizeInput.addEventListener('blur', () => {
+      fontSizeInput.value = String(state.fontSize);
+    });
+
+    clearInputBtn.addEventListener('click', () => {
+      state.text = '';
+      state.charStyles = [];
+      state.selectedIndices.clear();
+      state.lastClickedIndex = null;
+      updateAll({ syncLatin: true });
+      if (state.inputMode === 'latin') {
+        latinInput.focus();
+      } else {
+        elimayneseSourceBox.focus();
+      }
+      showToast('Cleared input');
+    });
+
+    keySpaceBtn.addEventListener('click', () => insertAtCursor(' '));
+    keyBackspaceBtn.addEventListener('click', handleBackspace);
+
+    document.querySelectorAll('.sample-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sample = btn.getAttribute('data-sample') || '';
+        state.selectedIndices.clear();
+        state.lastClickedIndex = null;
+        state.charStyles = [];
+        applyTextChange(sample);
+        updateAll({ syncLatin: true });
+        showToast(`Loaded "${sample}"`);
+      });
+    });
+
+    openReferenceBtn.addEventListener('click', openReferenceModal);
+    closeReferenceBtn.addEventListener('click', closeReferenceModal);
+    referenceModal.addEventListener('click', (e) => {
+      if (e.target === referenceModal) {
+        closeReferenceModal();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !referenceModal.classList.contains('hidden')) {
+        closeReferenceModal();
+      }
+    });
+
+    function getSerializedSvg() {
+      const svgEl = scriptViewport.querySelector('svg');
+      if (!svgEl) return null;
+      const clone = svgEl.cloneNode(true);
+      clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      const viewBoxAttr = clone.getAttribute('viewBox');
+      if (viewBoxAttr) {
+        const vbParts = viewBoxAttr.trim().split(/\s+/).map(Number);
+        if (vbParts.length === 4 && vbParts[2] > 0 && vbParts[3] > 0) {
+          clone.setAttribute('width', String(vbParts[2]));
+          clone.setAttribute('height', String(vbParts[3]));
+        }
+      }
+      clone.setAttribute('preserveAspectRatio', 'xMinYMin meet');
+      clone.style.color = '#161513';
+      clone.querySelectorAll('#activeOutputCaret, .page-break-marker, .page-frame-chrome').forEach((el) => el.remove());
+      clone.querySelectorAll('.glyph-stroke').forEach((strokeEl) => {
+        const isBold = Boolean(strokeEl.closest('.script-bold'));
+        const origWidth = strokeEl.getAttribute('stroke-width') || '6.5';
+        strokeEl.setAttribute('fill', 'none');
+        strokeEl.setAttribute('stroke', '#161513');
+        strokeEl.setAttribute('stroke-linecap', 'round');
+        strokeEl.setAttribute('stroke-linejoin', 'round');
+        strokeEl.setAttribute('stroke-width', isBold ? '10.5' : origWidth);
+      });
+      clone.querySelectorAll('.glyph-fill').forEach((fillEl) => {
+        fillEl.setAttribute('fill', '#161513');
+        fillEl.setAttribute('stroke', 'none');
+      });
+      clone.querySelectorAll('.script-bold .glyph-dot').forEach((dotEl) => {
+        const cx = parseFloat(dotEl.getAttribute('cx')) || 50;
+        const cy = parseFloat(dotEl.getAttribute('cy')) || 50;
+        dotEl.setAttribute(
+          'transform',
+          `translate(${cx}, ${cy}) scale(1.25) translate(${-cx}, ${-cy})`
+        );
+      });
+      const ns = 'http://www.w3.org/2000/svg';
+      const viewportRect = scriptViewport.getBoundingClientRect();
+      const svgRect = svgEl.getBoundingClientRect();
+      const viewBox = (svgEl.getAttribute('viewBox') || '0 0 400 300').split(/\s+/).map(Number);
+      const scaleX = viewBox[2] / (svgRect.width || 1);
+      const scaleY = viewBox[3] / (svgRect.height || 1);
+      const toSvgPoint = pt => ({
+        x: (pt.x - scriptViewport.scrollLeft + viewportRect.left - svgRect.left) * scaleX,
+        y: (pt.y - scriptViewport.scrollTop + viewportRect.top - svgRect.top) * scaleY,
+      });
+      state.outputStrokes.forEach(stroke => {
+        if (!stroke.points.length) return;
+        const path = document.createElementNS(ns, 'path');
+        const d = stroke.points.map((pt, i) => { const q = toSvgPoint(pt); return `${i ? 'L' : 'M'} ${q.x} ${q.y}`; }).join(' ');
+        path.setAttribute('d', d); path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', stroke.color); path.setAttribute('stroke-width', stroke.width);
+        path.setAttribute('stroke-linecap', 'round'); path.setAttribute('stroke-linejoin', 'round');
+        clone.appendChild(path);
+      });
+      state.outputLabels.forEach((label, labelIdx) => {
+        const labelColor = label.color || '#1c1917';
+        const origin = toSvgPoint({ x: label.x, y: label.y });
+        let y = origin.y + 22 * scaleY;
+        if (label.mode === 'latin' || label.mode === 'both') {
+          const t = document.createElementNS(ns, 'text');
+          t.setAttribute('x', origin.x); t.setAttribute('y', y); t.setAttribute('font-family', 'Inter, sans-serif');
+          t.setAttribute('font-size', '20');
+          t.setAttribute('font-weight', state.isBold ? '700' : '600');
+          if (state.isItalic) {
+            t.setAttribute('font-style', 'italic');
+          }
+          t.setAttribute('fill', labelColor);
+          t.textContent = label.text; clone.appendChild(t);
+          y += 34;
+        }
+        if (label.mode === 'elimaynese' || label.mode === 'both') {
+          const built = buildLabelClockScript(label, false);
+          if (built && built.hasGlyphs) {
+            built.svg.querySelectorAll('.glyph-stroke').forEach((strokeEl) => {
+              const isBold = Boolean(strokeEl.closest('.script-bold'));
+              const origWidth = strokeEl.getAttribute('stroke-width') || '6.5';
+              strokeEl.setAttribute('fill', 'none');
+              strokeEl.setAttribute('stroke', labelColor);
+              strokeEl.setAttribute('stroke-linecap', 'round');
+              strokeEl.setAttribute('stroke-linejoin', 'round');
+              strokeEl.setAttribute('stroke-width', isBold ? '10.5' : origWidth);
+            });
+            built.svg.querySelectorAll('.glyph-fill').forEach((fillEl) => {
+              fillEl.setAttribute('fill', labelColor);
+              fillEl.setAttribute('stroke', 'none');
+            });
+            // Where the script sits inside the label box (below the Latin line in "Both" mode).
+            let offsetCss = label.mode === 'both' ? 29 : 0;
+            const boxEl = scriptViewport.querySelector(`.out-label-box[data-label-idx="${labelIdx}"]`);
+            const clockEl = boxEl && boxEl.querySelector('.out-clock-svg');
+            if (boxEl && clockEl) {
+              const bRect = boxEl.getBoundingClientRect();
+              if (bRect.height > 0) offsetCss = clockEl.getBoundingClientRect().top - bRect.top;
+            }
+            const g = document.createElementNS(ns, 'g');
+            g.setAttribute(
+              'transform',
+              `translate(${origin.x}, ${origin.y + offsetCss * scaleY}) scale(${scaleX}, ${scaleY}) translate(${-built.vbX}, ${-built.vbY})`
+            );
+            g.setAttribute('color', labelColor);
+            g.setAttribute('stroke', labelColor);
+            g.setAttribute('fill', labelColor);
+            g.innerHTML = built.svg.innerHTML;
+            clone.appendChild(g);
+          }
+        }
+      });
+      return new XMLSerializer().serializeToString(clone);
+    }
+
+    copySvgBtn.addEventListener('click', () => {
+      const svgString = getSerializedSvg();
+      if (!svgString) return;
+
+      const textarea = document.createElement('textarea');
+      textarea.value = svgString;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+
+      let copied = false;
+      try {
+        copied = document.execCommand('copy');
+      } catch (_) {
+        copied = false;
+      }
+      document.body.removeChild(textarea);
+
+      if (copied) {
+        showToast('SVG copied to clipboard');
+      } else if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(svgString).then(
+          () => showToast('SVG copied to clipboard'),
+          () => showToast('Unable to copy SVG')
+        );
+      } else {
+        showToast('Unable to copy SVG');
+      }
+    });
+
+    downloadSvgBtn.addEventListener('click', () => {
+      const svgString = getSerializedSvg();
+      if (!svgString) return;
+      const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'elimaynese-script.svg';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('Exported elimaynese-script.svg');
+    });
+
+    function triggerBlobDownload(blob, filename) {
+      const href = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = href;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(href), 1500);
+    }
+
+    // Shows the exported PNG(s) so they can be saved/copied even if the browser
+    // (or an embedded preview) blocks the automatic download.
+    function showPngExportDialog(files) {
+      const existing = document.getElementById('pngExportDialog');
+      if (existing) existing.remove();
+
+      const overlay = document.createElement('div');
+      overlay.id = 'pngExportDialog';
+      overlay.style.cssText =
+        'position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(22,21,19,0.55);';
+
+      const panel = document.createElement('div');
+      panel.style.cssText =
+        'background:#fff;border:1px solid #E5E0D8;border-radius:16px;max-width:900px;width:100%;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,0.25);font-family:Inter,system-ui,sans-serif;';
+
+      const head = document.createElement('div');
+      head.style.cssText = 'padding:14px 18px;border-bottom:1px solid #E5E0D8;';
+      head.innerHTML =
+        '<div style="font-weight:700;font-size:15px;color:#161513;">PNG preview</div>' +
+        '<div style="font-size:12px;color:#78716c;margin-top:2px;">Nothing is downloaded until you press Save.</div>';
+
+      const body = document.createElement('div');
+      body.style.cssText = 'padding:14px 18px;overflow:auto;display:flex;flex-direction:column;gap:12px;';
+      const urls = files.map((f) => URL.createObjectURL(f.blob));
+      files.forEach((f, i) => {
+        const img = document.createElement('img');
+        img.src = urls[i];
+        img.alt = f.name;
+        img.style.cssText = 'max-width:100%;height:auto;border:1px solid #E5E0D8;border-radius:8px;background:#FCFBF8;';
+        body.appendChild(img);
+      });
+
+      const foot = document.createElement('div');
+      foot.style.cssText =
+        'padding:12px 18px;border-top:1px solid #E5E0D8;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;';
+      const mkBtn = (label, primary) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = label;
+        b.style.cssText =
+          'padding:8px 14px;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;border:1px solid #E5E0D8;' +
+          (primary ? 'background:#161513;color:#fff;' : 'background:#F2EFE9;color:#161513;');
+        return b;
+      };
+      const saveBtn = mkBtn(files.length > 1 ? 'Save all' : 'Save PNG', true);
+      const copyBtn = mkBtn(files.length > 1 ? 'Copy first page' : 'Copy image', false);
+      const closeBtn = mkBtn('Close', false);
+
+      const onKey = (e) => {
+        if (e.key === 'Escape') close();
+      };
+      const close = () => {
+        urls.forEach((u) => URL.revokeObjectURL(u));
+        overlay.remove();
+        document.removeEventListener('keydown', onKey);
+      };
+      document.addEventListener('keydown', onKey);
+
+      saveBtn.addEventListener('click', async () => {
+        for (const f of files) {
+          triggerBlobDownload(f.blob, f.name);
+          await new Promise((r) => setTimeout(r, 180));
+        }
+        showToast(files.length > 1 ? `Saved ${files.length} PNG pages` : `Saved ${files[0].name}`);
+      });
+      copyBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': files[0].blob })]);
+          showToast('Image copied to clipboard');
+        } catch (_) {
+          showToast('Copy not supported here \u2013 right-click the image instead');
+        }
+      });
+      closeBtn.addEventListener('click', close);
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) close();
+      });
+
+      foot.append(saveBtn, copyBtn, closeBtn);
+      panel.append(head, body, foot);
+      overlay.appendChild(panel);
+      document.body.appendChild(overlay);
+    }
+
+    downloadPngBtn.addEventListener('click', () => {
+      const svgEl = scriptViewport.querySelector('svg');
+      const svgString = getSerializedSvg();
+      if (!svgEl || !svgString) return;
+
+      const viewBoxParts = (svgEl.getAttribute('viewBox') || '').trim().split(/\s+/).map(Number);
+      const width =
+        (viewBoxParts.length === 4 && viewBoxParts[2] > 0 ? viewBoxParts[2] : null) ||
+        parseFloat(svgEl.getAttribute('width')) ||
+        400;
+      const height =
+        (viewBoxParts.length === 4 && viewBoxParts[3] > 0 ? viewBoxParts[3] : null) ||
+        parseFloat(svgEl.getAttribute('height')) ||
+        300;
+      const totalPages = Math.max(1, parseInt(svgEl.getAttribute('data-total-pages') || '1', 10));
+      const pageSlotHeight =
+        parseFloat(svgEl.getAttribute('data-page-slot-height')) || height / totalPages;
+      const scale = 2;
+
+      const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(svgBlob);
+      const img = new Image();
+
+      img.onload = () => {
+        const exportSingleSlice = (pageIndex) =>
+          new Promise((resolve) => {
+            const sliceTop = pageIndex * pageSlotHeight;
+            const sliceHeight =
+              totalPages > 1
+                ? Math.min(pageSlotHeight, Math.max(1, height - sliceTop))
+                : height;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(width * scale);
+            canvas.height = Math.round(sliceHeight * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#FCFBF8';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.scale(scale, scale);
+            ctx.drawImage(
+              img,
+              0,
+              sliceTop,
+              width,
+              sliceHeight,
+              0,
+              0,
+              width,
+              sliceHeight
+            );
+
+            // Page number in the bottom corner: odd pages on the left, even pages on the right.
+            // Single-page exports get no number.
+            const pageNumber = pageIndex + 1;
+            const numMargin = 18;
+            if (totalPages > 1) {
+            ctx.save();
+            ctx.font = '600 15px Inter, system-ui, -apple-system, sans-serif';
+            ctx.fillStyle = '#78716c';
+            ctx.textBaseline = 'alphabetic';
+            if (pageNumber % 2 === 1) {
+              ctx.textAlign = 'left';
+              ctx.fillText(String(pageNumber), numMargin, sliceHeight - numMargin);
+            } else {
+              ctx.textAlign = 'right';
+              ctx.fillText(String(pageNumber), width - numMargin, sliceHeight - numMargin);
+            }
+            ctx.restore();
+            }
+
+            canvas.toBlob((pngBlob) => {
+              if (!pngBlob) {
+                resolve(null);
+                return;
+              }
+              const name =
+                totalPages > 1
+                  ? `elimaynese-script-page-${pageIndex + 1}.png`
+                  : 'elimaynese-script.png';
+              resolve({ blob: pngBlob, name });
+            }, 'image/png');
+          });
+
+        (async () => {
+          const exported = [];
+          for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
+            const result = await exportSingleSlice(pageIdx);
+            if (result) exported.push(result);
+            if (totalPages > 1 && pageIdx < totalPages - 1) {
+              await new Promise((r) => setTimeout(r, 180));
+            }
+          }
+          URL.revokeObjectURL(url);
+          if (exported.length) showPngExportDialog(exported);
+          showToast(
+            totalPages > 1
+              ? `PNG preview ready (${totalPages} pages)`
+              : 'PNG preview ready'
+          );
+        })();
+      };
+
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        showToast('Could not render PNG');
+      };
+
+      img.src = url;
+    });
+
+    // Saved documents are stored locally in this browser so they can be reopened and edited later.
+    const DOCUMENTS_STORAGE_KEY = 'elimayneseScriptStudio.documents.v1';
+    let currentDocumentId = null;
+    const documentsPanel = document.getElementById('documentsPanel');
+    const documentsFolderBtn = document.getElementById('documentsFolderBtn');
+    const savedDocumentsList = document.getElementById('savedDocumentsList');
+    const documentsEmptyMessage = document.getElementById('documentsEmptyMessage');
+    const documentNameInput = document.getElementById('documentNameInput');
+
+    function readSavedDocuments() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(DOCUMENTS_STORAGE_KEY) || '[]');
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_) { return []; }
+    }
+    function writeSavedDocuments(docs) {
+      try { localStorage.setItem(DOCUMENTS_STORAGE_KEY, JSON.stringify(docs)); return true; }
+      catch (_) { showToast('Could not save — browser storage may be full'); return false; }
+    }
+    function suggestedDocumentName() {
+      const text = String(state.text || '').trim();
+      if (!text) return 'Untitled document';
+      const sentence = text.match(/^.*?[.!?](?:\s|$)/);
+      return (sentence ? sentence[0] : text).trim().slice(0, 90) || 'Untitled document';
+    }
+    function captureDocument() {
+      return {
+        text: state.text,
+        charStyles: state.charStyles,
+        fontSize: state.fontSize,
+        inputMode: state.inputMode,
+        outputStrokes: state.outputStrokes,
+        outputLabels: state.outputLabels,
+        showGrid: state.showGrid,
+        outputAsLatin: state.outputAsLatin,
+        outputMode: state.outputMode,
+        updatedAt: Date.now()
+      };
+    }
+    function applyDocument(doc) {
+      state.text = String(doc.text || '');
+      state.charStyles = Array.isArray(doc.charStyles) ? doc.charStyles : Array.from(state.text, () => ({bold:false, italic:false}));
+      state.selectedIndices = new Set();
+      state.lastClickedIndex = null;
+      state.fontSize = Number(doc.fontSize) || 48;
+      state.inputMode = doc.inputMode === 'latin' ? 'latin' : 'elimaynese';
+      state.outputStrokes = Array.isArray(doc.outputStrokes) ? doc.outputStrokes : [];
+      state.outputLabels = Array.isArray(doc.outputLabels) ? doc.outputLabels : [];
+      state.activeOutputLabelIndex = -1;
+      state.showGrid = !!doc.showGrid;
+      state.outputAsLatin = !!doc.outputAsLatin;
+      state.outputMode = doc.outputMode || 'select';
+      fontSizeInput.value = state.fontSize;
+      latinInput.value = state.text;
+      toggleGridBtn.setAttribute('aria-pressed', String(state.showGrid));
+      setInputMode(state.inputMode);
+      updateAll({ syncLatin: true });
+      if (typeof applyOutputLanguageMode === 'function') applyOutputLanguageMode();
+    }
+    function renderSavedDocuments() {
+      const docs = readSavedDocuments().sort((a,b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      savedDocumentsList.innerHTML = '';
+      documentsEmptyMessage.classList.toggle('hidden', docs.length > 0);
+      docs.forEach((doc) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2 py-1.5 border-b border-stone-100 last:border-0';
+        const open = document.createElement('button');
+        open.type = 'button';
+        open.className = 'min-w-0 flex-1 text-left truncate font-medium text-stone-700 hover:text-amber-800';
+        open.textContent = doc.name || 'Untitled document';
+        open.title = 'Open ' + open.textContent;
+        open.addEventListener('click', () => {
+          applyDocument(doc);
+          currentDocumentId = doc.id;
+          documentNameInput.value = doc.name || '';
+          documentsPanel.classList.add('hidden');
+          documentsFolderBtn.setAttribute('aria-expanded', 'false');
+          showToast('Document opened');
+        });
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-lg text-stone-400 hover:text-rose-700 hover:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-300 transition';
+        remove.setAttribute('aria-label', `Delete ${doc.name || 'Untitled document'}`);
+        remove.title = 'Delete document';
+        remove.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>';
+        remove.addEventListener('click', () => {
+          const next = readSavedDocuments().filter(item => item.id !== doc.id);
+          writeSavedDocuments(next);
+          if (currentDocumentId === doc.id) currentDocumentId = null;
+          renderSavedDocuments();
+          showToast('Document deleted');
+        });
+        row.append(open, remove);
+        savedDocumentsList.appendChild(row);
+      });
+    }
+    function startNewDocument() {
+      // Start a fresh, blank document without changing any documents already saved.
+      currentDocumentId = null;
+      documentNameInput.value = '';
+
+      state.text = '';
+      state.charStyles = [];
+      state.selectedIndices = new Set();
+      state.lastClickedIndex = null;
+      state.isBold = false;
+      state.isItalic = false;
+      state.fontSize = 48;
+      state.inputMode = 'elimaynese';
+      state.outputStrokes = [];
+      state.outputLabels = [];
+      state.activeOutputLabelIndex = -1;
+      state.showGrid = false;
+      state.outputAsLatin = false;
+      state.outputMode = 'select';
+
+      fontSizeInput.value = '48';
+      toggleGridBtn.setAttribute('aria-pressed', 'false');
+      setInputMode('elimaynese');
+      setOutputEditMode('select');
+      updateAll({ syncLatin: true });
+      if (typeof applyOutputLanguageMode === 'function') applyOutputLanguageMode();
+
+      documentsPanel.classList.add('hidden');
+      documentsFolderBtn.setAttribute('aria-expanded', 'false');
+      elimayneseSourceBox.focus();
+      showToast('New blank document');
+    }
+
+    function saveCurrentDocument(asNew = false) {
+      const docs = readSavedDocuments();
+      const name = documentNameInput.value.trim() || suggestedDocumentName();
+      const snapshot = captureDocument();
+      let target = !asNew && currentDocumentId ? docs.find(doc => doc.id === currentDocumentId) : null;
+      if (target) {
+        Object.assign(target, snapshot, { name });
+      } else {
+        target = { id: `${Date.now()}-${Math.random().toString(36).slice(2,8)}`, name, ...snapshot };
+        docs.push(target);
+        currentDocumentId = target.id;
+      }
+      if (!writeSavedDocuments(docs)) return;
+      documentNameInput.value = name;
+      renderSavedDocuments();
+      showToast(asNew ? 'Saved as a new document' : 'Document saved');
+    }
+    document.getElementById('newDocumentBtn').addEventListener('click', startNewDocument);
+    document.getElementById('saveDocumentBtn').addEventListener('click', () => saveCurrentDocument(false));
+    document.getElementById('saveAsNewDocumentBtn').addEventListener('click', () => saveCurrentDocument(true));
+    documentsFolderBtn.addEventListener('click', () => {
+      const opening = documentsPanel.classList.contains('hidden');
+      documentsPanel.classList.toggle('hidden', !opening);
+      documentsFolderBtn.setAttribute('aria-expanded', String(opening));
+      if (opening) renderSavedDocuments();
+    });
+    document.getElementById('closeDocumentsPanelBtn').addEventListener('click', () => {
+      documentsPanel.classList.add('hidden');
+      documentsFolderBtn.setAttribute('aria-expanded', 'false');
+    });
+    renderSavedDocuments();
+
+    buildKeyboard();
+    buildReferenceModal();
+    setInputMode('elimaynese');
+    updateAll({ syncLatin: true });
+    window.addEventListener('resize', () => {
+      syncOutputViewportHeightToKeyboard();
+      scrollOutputToActiveTyping();
+    });
+  </script>
+</body>
+</html>
